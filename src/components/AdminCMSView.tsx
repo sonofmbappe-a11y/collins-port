@@ -7,6 +7,8 @@ import {
   Trash2,
   RefreshCw,
   Mail,
+  Copy,
+  Check,
 } from 'lucide-react';
 import {
   Article,
@@ -86,6 +88,14 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
   const [confirmPassword, setConfirmPassword] = useState('');
   const [passwordStatus, setPasswordStatus] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
   const [updatingPassword, setUpdatingPassword] = useState(false);
+  const [copiedUid, setCopiedUid] = useState(false);
+  const isInIframe = (() => {
+    try {
+      return typeof window !== 'undefined' && window.self !== window.top;
+    } catch {
+      return true;
+    }
+  })();
 
   const [tab, setTab] = useState<AdminTab>('inquiries');
   const [loading, setLoading] = useState(false);
@@ -226,7 +236,17 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (error: unknown) {
-      setAuthError(formatAuthError(error));
+      const code =
+        typeof error === 'object' && error !== null && 'code' in error
+          ? String((error as { code?: unknown }).code)
+          : '';
+      if (isInIframe && (code === 'auth/popup-closed-by-user' || code === 'auth/popup-blocked')) {
+        setAuthError(
+          'Google sign-in popups are blocked inside this preview frame. Click "Open in new browser tab" below or use Email & Password.'
+        );
+      } else {
+        setAuthError(formatAuthError(error));
+      }
     } finally {
       setSigningIn(false);
     }
@@ -278,11 +298,24 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
     setAuthNotice('');
     try {
       await sendEmailVerification(user);
-      setAuthNotice('Verification email sent. Check your inbox, click the link, then click Refresh status.');
+      setAuthNotice(
+        `Verification request sent to ${user.email}. Check your Gmail Spam, Junk, and All Mail folders for noreply@boreal-splice-2lhpf.firebaseapp.com, click the link, then click Refresh status.`
+      );
     } catch (error: unknown) {
       setAuthError(formatAuthError(error));
     } finally {
       setSendingVerify(false);
+    }
+  };
+
+  const handleCopyUid = async () => {
+    if (!user?.uid) return;
+    try {
+      await navigator.clipboard.writeText(user.uid);
+      setCopiedUid(true);
+      window.setTimeout(() => setCopiedUid(false), 2500);
+    } catch {
+      setAuthNotice('Could not copy automatically. Please select your UID below.');
     }
   };
 
@@ -834,6 +867,17 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
             Sign in with Google
           </button>
 
+          {isInIframe && (
+            <a
+              href="/admin.collins.admin"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="block text-center text-xs font-medium text-[#2C566E] hover:text-[#151614] underline underline-offset-4 transition-colors"
+            >
+              Open admin sign-in in a new browser tab (recommended for Google Sign-In)
+            </a>
+          )}
+
           <button
             type="button"
             onClick={onExitToSite}
@@ -881,22 +925,41 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
           )}
 
           {isUnverifiedOwner && (
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={handleSendVerification}
-                disabled={sendingVerify}
-                className="px-4 py-2.5 bg-[#2C566E] text-[#F6F4EF] hover:bg-[#151614] disabled:opacity-60 text-xs font-medium rounded-[3px] transition-colors"
-              >
-                {sendingVerify ? 'Sending...' : 'Send verification email'}
-              </button>
-              <button
-                type="button"
-                onClick={handleRefreshVerification}
-                className="px-4 py-2.5 border border-[#DFDBD2] hover:border-[#151614] text-xs font-medium rounded-[3px] transition-colors"
-              >
-                Refresh status
-              </button>
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleSendVerification}
+                  disabled={sendingVerify}
+                  className="px-4 py-2.5 bg-[#2C566E] text-[#F6F4EF] hover:bg-[#151614] disabled:opacity-60 text-xs font-medium rounded-[3px] transition-colors"
+                >
+                  {sendingVerify ? 'Sending...' : 'Send verification email'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRefreshVerification}
+                  className="px-4 py-2.5 border border-[#DFDBD2] hover:border-[#151614] text-xs font-medium rounded-[3px] transition-colors"
+                >
+                  Refresh status
+                </button>
+              </div>
+
+              <div className="p-3.5 bg-[#F6F4EF] border border-[#DFDBD2] rounded-[2px] space-y-2">
+                <p className="text-[11px] font-medium text-[#4A4C46]">
+                  Not seeing the email? Check Spam / All Mail for <span className="font-mono">noreply@boreal-splice-2lhpf.firebaseapp.com</span>, open this site in a full browser tab to sign in with Google, or copy your UID below:
+                </p>
+                <div className="flex items-center justify-between gap-2 bg-white border border-[#DFDBD2] rounded-[2px] px-2.5 py-1.5">
+                  <code className="text-[11px] font-mono text-[#151614] truncate">{user.uid}</code>
+                  <button
+                    type="button"
+                    onClick={handleCopyUid}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[#2C566E] hover:text-[#151614] shrink-0"
+                  >
+                    {copiedUid ? <Check size={12} /> : <Copy size={12} />}
+                    <span>{copiedUid ? 'Copied' : 'Copy'}</span>
+                  </button>
+                </div>
+              </div>
             </div>
           )}
 
