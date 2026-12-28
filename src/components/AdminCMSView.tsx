@@ -25,6 +25,7 @@ import {
   db,
   deleteDoc,
   doc,
+  EmailAuthProvider,
   getDocs,
   googleProvider,
   handleFirestoreError,
@@ -33,11 +34,16 @@ import {
   OperationType,
   orderBy,
   query,
+  reauthenticateWithCredential,
+  sendEmailVerification,
+  sendPasswordResetEmail,
   serverTimestamp,
   setDoc,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
   updateDoc,
+  updatePassword,
   type User,
 } from '../firebase';
 import { INITIAL_ARTICLES, INITIAL_PROJECTS } from '../data/mockData';
@@ -67,8 +73,19 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
 }) => {
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
+  const [isEmailVerified, setIsEmailVerified] = useState(false);
   const [authError, setAuthError] = useState('');
+  const [authNotice, setAuthNotice] = useState('');
   const [signingIn, setSigningIn] = useState(false);
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [sendingReset, setSendingReset] = useState(false);
+  const [sendingVerify, setSendingVerify] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordStatus, setPasswordStatus] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
+  const [updatingPassword, setUpdatingPassword] = useState(false);
 
   const [tab, setTab] = useState<AdminTab>('inquiries');
   const [loading, setLoading] = useState(false);
@@ -118,6 +135,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
+      setIsEmailVerified(Boolean(currentUser?.emailVerified));
       setAuthReady(true);
     });
     return unsub;
@@ -126,7 +144,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
   const isAdmin =
     Boolean(user) &&
     user?.email?.toLowerCase() === ADMIN_EMAIL &&
-    user?.emailVerified === true;
+    isEmailVerified;
 
   const loadAll = useCallback(async () => {
     if (!isAdmin) return;
@@ -159,15 +177,164 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
     }
   }, [isAdmin, loadAll]);
 
+  const formatAuthError = (error: unknown): string => {
+    const code =
+      typeof error === 'object' && error !== null && 'code' in error
+        ? String((error as { code?: unknown }).code)
+        : '';
+    const message = error instanceof Error ? error.message : 'Sign-in was cancelled or failed.';
+
+    if (code === 'auth/unauthorized-domain') {
+      const host = window.location.hostname || 'this domain';
+      return `Domain "${host}" is not authorized for Firebase sign-in. Add it in Firebase Console → Authentication → Settings → Authorized domains.`;
+    }
+    if (code === 'auth/operation-not-allowed') {
+      return 'Email/Password sign-in is not enabled yet. Enable it in Firebase Console → Authentication → Sign-in method → Email/Password.';
+    }
+    if (
+      code === 'auth/invalid-credential' ||
+      code === 'auth/wrong-password' ||
+      code === 'auth/user-not-found'
+    ) {
+      return 'Invalid email or password. If you have not created your password yet, set it in Firebase Console or use Forgot password.';
+    }
+    if (code === 'auth/invalid-email') {
+      return 'Please enter a valid email address.';
+    }
+    if (code === 'auth/too-many-requests') {
+      return 'Too many attempts. Please wait a moment before trying again.';
+    }
+    if (code === 'auth/popup-closed-by-user') {
+      return 'Google sign-in popup was closed before completing. Use email and password below instead.';
+    }
+    if (code === 'auth/popup-blocked') {
+      return 'Google sign-in popup was blocked by your browser. Use email and password below or allow popups.';
+    }
+    if (code === 'auth/requires-recent-login') {
+      return 'Please sign out and sign back in before changing your password.';
+    }
+    if (code === 'auth/weak-password') {
+      return 'Please choose a stronger password (at least 8 characters).';
+    }
+    return message;
+  };
+
   const handleSignIn = async () => {
     setSigningIn(true);
     setAuthError('');
+    setAuthNotice('');
     try {
       await signInWithPopup(auth, googleProvider);
-    } catch (error: any) {
-      setAuthError(error?.message || 'Sign-in was cancelled or failed.');
+    } catch (error: unknown) {
+      setAuthError(formatAuthError(error));
     } finally {
       setSigningIn(false);
+    }
+  };
+
+  const handleEmailSignIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanEmail = loginEmail.trim();
+    if (!cleanEmail || !loginPassword) {
+      setAuthError('Enter both your email and password.');
+      return;
+    }
+    setSigningIn(true);
+    setAuthError('');
+    setAuthNotice('');
+    try {
+      await signInWithEmailAndPassword(auth, cleanEmail, loginPassword);
+      setLoginPassword('');
+    } catch (error: unknown) {
+      setAuthError(formatAuthError(error));
+    } finally {
+      setSigningIn(false);
+    }
+  };
+
+  const handlePasswordReset = async () => {
+    const cleanEmail = loginEmail.trim();
+    if (!cleanEmail) {
+      setAuthError('Enter your email address first to receive a password reset link.');
+      return;
+    }
+    setSendingReset(true);
+    setAuthError('');
+    setAuthNotice('');
+    try {
+      await sendPasswordResetEmail(auth, cleanEmail);
+      setAuthNotice('If an account exists for that email, a password reset link has been sent.');
+    } catch (error: unknown) {
+      setAuthError(formatAuthError(error));
+    } finally {
+      setSendingReset(false);
+    }
+  };
+
+  const handleSendVerification = async () => {
+    if (!user) return;
+    setSendingVerify(true);
+    setAuthError('');
+    setAuthNotice('');
+    try {
+      await sendEmailVerification(user);
+      setAuthNotice('Verification email sent. Check your inbox, click the link, then click Refresh status.');
+    } catch (error: unknown) {
+      setAuthError(formatAuthError(error));
+    } finally {
+      setSendingVerify(false);
+    }
+  };
+
+  const handleRefreshVerification = async () => {
+    if (!user) return;
+    setAuthError('');
+    setAuthNotice('');
+    try {
+      await user.reload();
+      await user.getIdToken(true);
+      const verified = Boolean(auth.currentUser?.emailVerified);
+      setIsEmailVerified(verified);
+      setUser(auth.currentUser);
+      if (!verified) {
+        setAuthNotice('Email is not verified yet. Please click the verification link in your inbox first.');
+      }
+    } catch (error: unknown) {
+      setAuthError(formatAuthError(error));
+    }
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPasswordStatus(null);
+    if (!user || !user.email) return;
+    if (newPassword.length < 8) {
+      setPasswordStatus({ type: 'error', text: 'New password must be at least 8 characters.' });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordStatus({ type: 'error', text: 'New passwords do not match.' });
+      return;
+    }
+    if (!currentPassword) {
+      setPasswordStatus({ type: 'error', text: 'Enter your current password to confirm.' });
+      return;
+    }
+
+    setUpdatingPassword(true);
+    try {
+      const credential = EmailAuthProvider.credential(user.email, currentPassword);
+      await reauthenticateWithCredential(user, credential);
+      await updatePassword(user, newPassword);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setPasswordStatus({ type: 'success', text: 'Password updated successfully.' });
+      onToast('Password updated.');
+    } catch (error: unknown) {
+      setPasswordStatus({ type: 'error', text: formatAuthError(error) });
+    } finally {
+      setUpdatingPassword(false);
     }
   };
 
@@ -575,30 +742,96 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
   if (!user) {
     return (
       <div className="min-h-screen bg-[#F6F4EF] flex items-center justify-center p-6">
-        <div className="w-full max-w-md bg-white border border-[#DFDBD2] rounded-sm p-8 md:p-10 space-y-6">
+        <div className="w-full max-w-md bg-white border border-[#DFDBD2] rounded-[3px] p-8 md:p-10 space-y-6">
           <div className="space-y-2">
-            <p className="text-xs font-medium text-[#5C5F57]">Administration</p>
-            <h1 className="font-display text-3xl font-medium text-[#151614]">
+            <p className="text-xs font-mono uppercase tracking-[0.06em] text-[#2C566E]">
+              Administration
+            </p>
+            <h1 className="font-display text-3xl font-semibold text-[#151614]">
               Sign in to manage portfolio
             </h1>
             <p className="text-sm text-[#4A4C46] leading-relaxed">
-              This route is restricted to the site administrator account. Public visitors do not need to sign in to view the portfolio.
+              Restricted to the site administrator account. Public visitors do not need to sign in.
             </p>
           </div>
 
           {authError && (
-            <div className="p-3.5 border border-[#B91C1C]/30 bg-[#FEF2F2] text-xs text-[#991B1B] rounded-sm">
+            <div role="alert" className="p-3.5 border border-[#B91C1C]/30 bg-[#FEF2F2] text-xs text-[#991B1B] rounded-[2px] leading-relaxed">
               {authError}
             </div>
           )}
+
+          {authNotice && (
+            <div role="status" className="p-3.5 border border-[#4B5842]/35 bg-[#EAECE6] text-xs text-[#3D4A36] rounded-[2px] leading-relaxed">
+              {authNotice}
+            </div>
+          )}
+
+          <form onSubmit={handleEmailSignIn} className="space-y-4">
+            <div className="space-y-1.5">
+              <label htmlFor="admin-email" className="block text-xs font-semibold text-[#151614]">
+                Email
+              </label>
+              <input
+                id="admin-email"
+                type="email"
+                required
+                autoComplete="email"
+                value={loginEmail}
+                onChange={(e) => setLoginEmail(e.target.value)}
+                placeholder="you@example.com"
+                className="w-full px-3.5 py-2.5 bg-[#F6F4EF] border border-[#DFDBD2] text-sm text-[#151614] rounded-[2px] focus:outline-none focus:border-[#4B5842]"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="admin-password" className="block text-xs font-semibold text-[#151614]">
+                  Password
+                </label>
+                <button
+                  type="button"
+                  onClick={handlePasswordReset}
+                  disabled={sendingReset}
+                  className="text-[11px] font-medium text-[#2C566E] hover:text-[#151614] transition-colors"
+                >
+                  {sendingReset ? 'Sending...' : 'Forgot password?'}
+                </button>
+              </div>
+              <input
+                id="admin-password"
+                type="password"
+                required
+                autoComplete="current-password"
+                value={loginPassword}
+                onChange={(e) => setLoginPassword(e.target.value)}
+                placeholder="Enter password"
+                className="w-full px-3.5 py-2.5 bg-[#F6F4EF] border border-[#DFDBD2] text-sm text-[#151614] rounded-[2px] focus:outline-none focus:border-[#4B5842]"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={signingIn}
+              className="w-full py-3 px-4 bg-[#151614] text-[#F6F4EF] hover:bg-[#4B5842] disabled:opacity-60 text-sm font-medium rounded-[3px] transition-colors"
+            >
+              {signingIn ? 'Signing in...' : 'Sign in with email'}
+            </button>
+          </form>
+
+          <div className="flex items-center gap-3 text-[11px] font-mono uppercase tracking-[0.06em] text-[#787A73]">
+            <span className="h-px flex-1 bg-[#DFDBD2]" />
+            <span>or</span>
+            <span className="h-px flex-1 bg-[#DFDBD2]" />
+          </div>
 
           <button
             type="button"
             onClick={handleSignIn}
             disabled={signingIn}
-            className="w-full py-3 px-4 bg-[#151614] text-[#F6F4EF] hover:bg-[#4B5842] disabled:opacity-60 text-sm font-medium rounded-sm transition-colors"
+            className="w-full py-2.5 px-4 bg-[#FAF9F6] border border-[#DFDBD2] hover:border-[#151614] text-[#151614] disabled:opacity-60 text-sm font-medium rounded-[3px] transition-colors"
           >
-            {signingIn ? 'Signing in...' : 'Sign in with Google'}
+            Sign in with Google
           </button>
 
           <button
@@ -615,23 +848,63 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
   }
 
   if (!isAdmin) {
+    const isUnverifiedOwner =
+      user.email?.toLowerCase() === ADMIN_EMAIL && !isEmailVerified;
+
     return (
       <div className="min-h-screen bg-[#F6F4EF] flex items-center justify-center p-6">
-        <div className="w-full max-w-md bg-white border border-[#DFDBD2] rounded-sm p-8 md:p-10 space-y-6">
+        <div className="w-full max-w-md bg-white border border-[#DFDBD2] rounded-[3px] p-8 md:p-10 space-y-6">
           <div className="space-y-2">
-            <p className="text-xs font-medium text-[#991B1B]">Access denied</p>
-            <h1 className="font-display text-2xl font-medium text-[#151614]">
-              Account not authorized
+            <p className={`text-xs font-mono uppercase tracking-[0.06em] ${isUnverifiedOwner ? 'text-[#2C566E]' : 'text-[#991B1B]'}`}>
+              {isUnverifiedOwner ? 'Verification required' : 'Access denied'}
+            </p>
+            <h1 className="font-display text-2xl font-semibold text-[#151614]">
+              {isUnverifiedOwner ? 'Verify your email address' : 'Account not authorized'}
             </h1>
             <p className="text-sm text-[#4A4C46] leading-relaxed">
-              Signed in as <span className="font-mono text-xs">{user.email}</span>. Only the verified portfolio owner account can access this dashboard.
+              {isUnverifiedOwner
+                ? `Signed in as ${user.email}. For security, Firestore rules require a verified email before opening the admin dashboard.`
+                : <>Signed in as <span className="font-mono text-xs">{user.email}</span>. Only the verified portfolio owner account can access this dashboard.</>}
             </p>
           </div>
-          <div className="flex items-center gap-4">
+
+          {authError && (
+            <div role="alert" className="p-3.5 border border-[#B91C1C]/30 bg-[#FEF2F2] text-xs text-[#991B1B] rounded-[2px]">
+              {authError}
+            </div>
+          )}
+
+          {authNotice && (
+            <div role="status" className="p-3.5 border border-[#4B5842]/35 bg-[#EAECE6] text-xs text-[#3D4A36] rounded-[2px]">
+              {authNotice}
+            </div>
+          )}
+
+          {isUnverifiedOwner && (
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={handleSendVerification}
+                disabled={sendingVerify}
+                className="px-4 py-2.5 bg-[#2C566E] text-[#F6F4EF] hover:bg-[#151614] disabled:opacity-60 text-xs font-medium rounded-[3px] transition-colors"
+              >
+                {sendingVerify ? 'Sending...' : 'Send verification email'}
+              </button>
+              <button
+                type="button"
+                onClick={handleRefreshVerification}
+                className="px-4 py-2.5 border border-[#DFDBD2] hover:border-[#151614] text-xs font-medium rounded-[3px] transition-colors"
+              >
+                Refresh status
+              </button>
+            </div>
+          )}
+
+          <div className="flex items-center gap-4 pt-2 border-t border-[#EAE7DF]">
             <button
               type="button"
               onClick={handleSignOut}
-              className="px-4 py-2 bg-[#151614] text-[#F6F4EF] hover:bg-[#4B5842] text-xs font-medium rounded-sm transition-colors"
+              className="px-4 py-2 bg-[#151614] text-[#F6F4EF] hover:bg-[#4B5842] text-xs font-medium rounded-[3px] transition-colors"
             >
               Sign out
             </button>
@@ -1137,6 +1410,74 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
             </div>
             <button type="submit" disabled={saving} className="px-6 py-2.5 bg-[#151614] text-[#F6F4EF] hover:bg-[#4B5842] text-sm font-medium rounded-sm transition-colors">
               {saving ? 'Saving...' : 'Save profile'}
+            </button>
+          </form>
+        )}
+
+        {tab === 'profile' && user.providerData.some((p) => p.providerId === 'password') && (
+          <form onSubmit={handleChangePassword} className="bg-white border border-[#DFDBD2] rounded-sm p-6 md:p-8 space-y-5 max-w-3xl">
+            <div className="space-y-1">
+              <h2 className="font-display text-xl font-medium text-[#151614]">Change password</h2>
+              <p className="text-xs text-[#5C5F57]">Update the password for your email/password admin account (minimum 8 characters).</p>
+            </div>
+            {passwordStatus && (
+              <div
+                role="alert"
+                className={`p-3.5 text-xs rounded-[2px] border ${
+                  passwordStatus.type === 'success'
+                    ? 'border-[#4B5842]/35 bg-[#EAECE6] text-[#3D4A36]'
+                    : 'border-[#B91C1C]/30 bg-[#FEF2F2] text-[#991B1B]'
+                }`}
+              >
+                {passwordStatus.text}
+              </div>
+            )}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="space-y-1.5">
+                <label htmlFor="pw-current" className="block text-xs font-medium">Current password</label>
+                <input
+                  id="pw-current"
+                  type="password"
+                  required
+                  autoComplete="current-password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  className="w-full px-3 py-2 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842]"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label htmlFor="pw-new" className="block text-xs font-medium">New password</label>
+                <input
+                  id="pw-new"
+                  type="password"
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="w-full px-3 py-2 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842]"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label htmlFor="pw-confirm" className="block text-xs font-medium">Confirm new password</label>
+                <input
+                  id="pw-confirm"
+                  type="password"
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className="w-full px-3 py-2 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842]"
+                />
+              </div>
+            </div>
+            <button
+              type="submit"
+              disabled={updatingPassword}
+              className="px-6 py-2.5 bg-[#2C566E] text-[#F6F4EF] hover:bg-[#151614] disabled:opacity-60 text-sm font-medium rounded-sm transition-colors"
+            >
+              {updatingPassword ? 'Updating...' : 'Update password'}
             </button>
           </form>
         )}
