@@ -14,7 +14,7 @@ import {
   type User,
 } from 'firebase/auth';
 import {
-  getFirestore,
+  initializeFirestore,
   collection,
   doc,
   getDoc,
@@ -40,13 +40,17 @@ const app = initializeApp({
   storageBucket: firebaseConfig.storageBucket,
   messagingSenderId: firebaseConfig.messagingSenderId,
   appId: firebaseConfig.appId,
-  measurementId: firebaseConfig.measurementId,
+  ...(firebaseConfig.measurementId ? { measurementId: firebaseConfig.measurementId } : {}),
 });
 
 export const auth = getAuth(app);
-export const db = firebaseConfig.firestoreDatabaseId
-  ? getFirestore(app, firebaseConfig.firestoreDatabaseId)
-  : getFirestore(app);
+export const db = initializeFirestore(
+  app,
+  {
+    experimentalAutoDetectLongPolling: true,
+  },
+  firebaseConfig.firestoreDatabaseId || undefined
+);
 export const googleProvider = new GoogleAuthProvider();
 
 export const ADMIN_EMAIL = 'cbawa83@gmail.com';
@@ -100,7 +104,7 @@ export async function testConnection(): Promise<void> {
     await getDocFromServer(doc(db, 'siteConfig', 'profile'));
   } catch (error) {
     if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
+      console.warn('Firestore backend is temporarily unreachable; using bundled portfolio content until reconnected.');
     }
   }
 }
