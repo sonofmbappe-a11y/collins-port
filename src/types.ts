@@ -63,10 +63,19 @@ export interface SiteProfile {
   degree: string;
   availability: string;
   email: string;
+  phone?: string;
+  whatsapp?: string;
   githubUrl?: string;
   linkedinUrl?: string;
+  xUrl?: string;
+  websiteUrl?: string;
   location: string;
   portraitUrl?: string;
+  heroPortraitUrl?: string;
+  heroGreeting?: string;
+  aboutIntro?: string;
+  footerNote?: string;
+  closingTitle?: string;
 }
 
 export type RouteKey = 'home' | 'projects' | 'research' | 'about' | 'contact' | 'admin';

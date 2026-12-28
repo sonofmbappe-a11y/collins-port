@@ -1,7 +1,12 @@
 import React from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { RouteKey, SiteProfile } from '../types';
-import { sanitizeHref, sanitizeMailto } from '../utils/safeUrl';
+import {
+  sanitizeHref,
+  sanitizeMailto,
+  sanitizePhoneHref,
+  sanitizeWhatsAppHref,
+} from '../utils/safeUrl';
 
 interface FooterProps {
   profile: SiteProfile;
@@ -17,6 +22,10 @@ export const Footer: React.FC<FooterProps> = ({ profile, onNavigate }) => {
 
   const safeGithub = sanitizeHref(profile.githubUrl);
   const safeLinkedin = sanitizeHref(profile.linkedinUrl);
+  const safeX = sanitizeHref(profile.xUrl);
+  const safeWebsite = sanitizeHref(profile.websiteUrl);
+  const safeWhatsapp = sanitizeWhatsAppHref(profile.whatsapp);
+  const safePhone = sanitizePhoneHref(profile.phone);
   const safeMailto = sanitizeMailto(profile.email);
 
   return (
@@ -32,16 +41,27 @@ export const Footer: React.FC<FooterProps> = ({ profile, onNavigate }) => {
               {profile.fullName}
             </a>
             <p className="text-sm text-[#4A4C46] leading-relaxed max-w-md">
-              {profile.university}. Building clean, dependable web applications and exploring practical cybersecurity fundamentals.
+              {profile.footerNote?.trim() ||
+                `${profile.university}. Building clean, dependable web applications and exploring practical cybersecurity fundamentals.`}
             </p>
-            {safeMailto && (
-              <a
-                href={safeMailto}
-                className="inline-block text-sm font-mono text-[#2C566E] hover:text-[#151614] transition-colors underline underline-offset-4 decoration-[#9EC3D6] hover:decoration-[#151614]"
-              >
-                {profile.email}
-              </a>
-            )}
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+              {safeMailto && (
+                <a
+                  href={safeMailto}
+                  className="inline-block text-sm font-mono text-[#2C566E] hover:text-[#151614] transition-colors underline underline-offset-4 decoration-[#9EC3D6] hover:decoration-[#151614]"
+                >
+                  {profile.email}
+                </a>
+              )}
+              {safePhone && (
+                <a
+                  href={safePhone}
+                  className="inline-block text-sm font-mono text-[#4B5842] hover:text-[#151614] transition-colors"
+                >
+                  {profile.phone}
+                </a>
+              )}
+            </div>
           </div>
 
           <div className="md:col-span-3 space-y-3">
@@ -100,6 +120,45 @@ export const Footer: React.FC<FooterProps> = ({ profile, onNavigate }) => {
                     className="inline-flex items-center gap-1 text-[#151614] hover:text-[#2C566E] transition-colors"
                   >
                     <span>LinkedIn</span>
+                    <ArrowUpRight size={14} />
+                  </a>
+                </li>
+              )}
+              {safeWhatsapp && (
+                <li>
+                  <a
+                    href={safeWhatsapp}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[#151614] hover:text-[#4B5842] transition-colors"
+                  >
+                    <span>WhatsApp</span>
+                    <ArrowUpRight size={14} />
+                  </a>
+                </li>
+              )}
+              {safeX && (
+                <li>
+                  <a
+                    href={safeX}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[#151614] hover:text-[#2C566E] transition-colors"
+                  >
+                    <span>X / Twitter</span>
+                    <ArrowUpRight size={14} />
+                  </a>
+                </li>
+              )}
+              {safeWebsite && (
+                <li>
+                  <a
+                    href={safeWebsite}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[#151614] hover:text-[#2C566E] transition-colors"
+                  >
+                    <span>Website</span>
                     <ArrowUpRight size={14} />
                   </a>
                 </li>

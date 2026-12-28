@@ -12,12 +12,14 @@ import {
   Lock,
   Mail,
   Network,
+  MessageCircle,
+  Globe,
   ShieldCheck,
   Terminal,
 } from 'lucide-react';
 import { Article, Project, RouteKey, SiteProfile } from '../types';
 import { DEFAULT_PROFILE, HERO_ART_PORTRAIT } from '../data/mockData';
-import { sanitizeHref, sanitizeMailto } from '../utils/safeUrl';
+import { sanitizeHref, sanitizeMailto, sanitizeWhatsAppHref } from '../utils/safeUrl';
 import { MediaFrame } from './MediaFrame';
 import { HairlineRule, Reveal } from './Reveal';
 import { CanvasFieldSurface } from './CanvasFieldSurface';
@@ -204,13 +206,21 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const leadProject = showcaseProjects[0] || null;
   const secondaryProjects = showcaseProjects.slice(1);
 
+  const customHeroPortrait = sanitizeHref(profile.heroPortraitUrl);
   const isDefaultPortrait =
-    !profile.portraitUrl ||
-    profile.portraitUrl === DEFAULT_PROFILE.portraitUrl ||
-    profile.portraitUrl.includes('about_student_portrait');
-  const heroPortraitSrc = isDefaultPortrait ? HERO_ART_PORTRAIT : sanitizeHref(profile.portraitUrl);
+    !customHeroPortrait &&
+    (!profile.portraitUrl ||
+      profile.portraitUrl === DEFAULT_PROFILE.portraitUrl ||
+      profile.portraitUrl.includes('about_student_portrait'));
+  const heroPortraitSrc = customHeroPortrait
+    ? customHeroPortrait
+    : isDefaultPortrait
+    ? HERO_ART_PORTRAIT
+    : sanitizeHref(profile.portraitUrl);
   const safeGithub = sanitizeHref(profile.githubUrl);
   const safeLinkedin = sanitizeHref(profile.linkedinUrl);
+  const safeWhatsapp = sanitizeWhatsAppHref(profile.whatsapp);
+  const safeWebsite = sanitizeHref(profile.websiteUrl);
   const safeMailto = sanitizeMailto(profile.email);
 
   const nameParts = profile.fullName.trim().split(/\s+/);
@@ -249,7 +259,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <div className="hero-enter flex items-center gap-3">
                 <span className="w-7 h-px bg-[#4B5842]" aria-hidden="true" />
                 <span className="text-xs font-mono tracking-[0.06em] uppercase text-[#52554D]">
-                  Hello, I&apos;m
+                  {profile.heroGreeting?.trim() || "Hello, I'm"}
                 </span>
               </div>
 
@@ -260,7 +270,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
               <div className="hero-enter-delay-2 space-y-3.5 max-w-[54ch]">
                 <p className="text-lg md:text-2xl font-semibold text-[#151614] tracking-[-0.015em]">
-                  Web Developer &amp; Cybersecurity Student
+                  {profile.headline?.trim() || 'Web Developer & Cybersecurity Student'}
                 </p>
                 <p className="text-[15px] md:text-base leading-[1.7] text-[#4A4C46] max-w-[49ch]">
                   {profile.tagline}
@@ -318,6 +328,28 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       className="p-1.5 hover:text-[#2C566E] transition-colors"
                     >
                       <Mail size={19} strokeWidth={1.8} />
+                    </a>
+                  )}
+                  {safeWhatsapp && (
+                    <a
+                      href={safeWhatsapp}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="Message on WhatsApp"
+                      className="p-1.5 hover:text-[#4B5842] transition-colors"
+                    >
+                      <MessageCircle size={19} strokeWidth={1.8} />
+                    </a>
+                  )}
+                  {safeWebsite && (
+                    <a
+                      href={safeWebsite}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="Website"
+                      className="p-1.5 hover:text-[#2C566E] transition-colors"
+                    >
+                      <Globe size={19} strokeWidth={1.8} />
                     </a>
                   )}
                 </div>
@@ -378,7 +410,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
             <div className="lg:col-span-4 space-y-5">
               <p className="text-[15px] leading-[1.7] text-[#4A4C46]">
-                I&apos;m a Computer Science student focused on web development, cybersecurity, and practical problem-solving. I build dependable software while studying how real systems stay protected.
+                {profile.aboutIntro?.trim() ||
+                  "I'm a Computer Science student focused on web development, cybersecurity, and practical problem-solving. I build dependable software while studying how real systems stay protected."}
               </p>
               <a
                 href="/about"
@@ -897,7 +930,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   Open for opportunities
                 </p>
                 <h2 className="font-display text-3xl md:text-4xl lg:text-[44px] font-bold tracking-[-0.025em] leading-[1.06] text-[#F6F4EF]">
-                  Let&apos;s build something dependable and secure.
+                  {profile.closingTitle?.trim() || "Let's build something dependable and secure."}
                 </h2>
                 <p className="text-[15px] leading-relaxed text-[#E3E6DE] max-w-xl">
                   {profile.availability}. Send a message directly without needing to create an account.

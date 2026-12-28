@@ -1,7 +1,12 @@
 import React, { useState } from 'react';
-import { ArrowRight, Check, Copy } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Check, Copy, MessageCircle, Phone } from 'lucide-react';
 import { InquiryType, SiteProfile } from '../types';
-import { sanitizeMailto } from '../utils/safeUrl';
+import {
+  sanitizeHref,
+  sanitizeMailto,
+  sanitizePhoneHref,
+  sanitizeWhatsAppHref,
+} from '../utils/safeUrl';
 import { DirectChannelDiagram } from './DirectChannelDiagram';
 import {
   addDoc,
@@ -143,6 +148,64 @@ export const ContactView: React.FC<ContactViewProps> = ({ profile, onSuccessToas
               )}
             </div>
           </div>
+
+          {(sanitizePhoneHref(profile.phone) || sanitizeWhatsAppHref(profile.whatsapp)) && (
+            <div className="space-y-3 pt-6 border-t border-[#DFDBD2]">
+              <h2 className="text-xs font-semibold text-[#4B5842]">Phone &amp; WhatsApp</h2>
+              {sanitizePhoneHref(profile.phone) && (
+                <a
+                  href={sanitizePhoneHref(profile.phone)}
+                  className="flex items-center gap-2 font-mono text-sm text-[#151614] hover:text-[#2C566E] transition-colors"
+                >
+                  <Phone size={14} className="text-[#2C566E]" />
+                  <span>{profile.phone}</span>
+                </a>
+              )}
+              {sanitizeWhatsAppHref(profile.whatsapp) && (
+                <a
+                  href={sanitizeWhatsAppHref(profile.whatsapp)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-3.5 py-2 bg-[#EAECE6] border border-[#C8CEC0] text-[#3D4A36] hover:bg-[#3D4A36] hover:text-[#F6F4EF] text-xs font-semibold rounded-[3px] transition-colors"
+                >
+                  <MessageCircle size={14} />
+                  <span>Chat on WhatsApp</span>
+                  <ArrowUpRight size={13} />
+                </a>
+              )}
+            </div>
+          )}
+
+          {(sanitizeHref(profile.githubUrl) ||
+            sanitizeHref(profile.linkedinUrl) ||
+            sanitizeHref(profile.xUrl) ||
+            sanitizeHref(profile.websiteUrl)) && (
+            <div className="space-y-2.5 pt-6 border-t border-[#DFDBD2]">
+              <h2 className="text-xs font-semibold text-[#4B5842]">Profiles</h2>
+              <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs font-semibold">
+                {sanitizeHref(profile.githubUrl) && (
+                  <a href={sanitizeHref(profile.githubUrl)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[#151614] hover:text-[#2C566E] transition-colors">
+                    <span>GitHub</span><ArrowUpRight size={13} />
+                  </a>
+                )}
+                {sanitizeHref(profile.linkedinUrl) && (
+                  <a href={sanitizeHref(profile.linkedinUrl)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[#151614] hover:text-[#2C566E] transition-colors">
+                    <span>LinkedIn</span><ArrowUpRight size={13} />
+                  </a>
+                )}
+                {sanitizeHref(profile.xUrl) && (
+                  <a href={sanitizeHref(profile.xUrl)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[#151614] hover:text-[#2C566E] transition-colors">
+                    <span>X</span><ArrowUpRight size={13} />
+                  </a>
+                )}
+                {sanitizeHref(profile.websiteUrl) && (
+                  <a href={sanitizeHref(profile.websiteUrl)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[#151614] hover:text-[#2C566E] transition-colors">
+                    <span>Website</span><ArrowUpRight size={13} />
+                  </a>
+                )}
+              </div>
+            </div>
+          )}
 
           <div className="space-y-2 pt-6 border-t border-[#DFDBD2]">
             <h2 className="text-xs font-semibold text-[#4B5842]">Availability</h2>

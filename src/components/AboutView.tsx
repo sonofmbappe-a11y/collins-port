@@ -2,7 +2,12 @@ import React, { useState } from 'react';
 import { ArrowRight, ArrowUpRight, Printer } from 'lucide-react';
 import { SiteProfile } from '../types';
 import { HERO_IMAGE, SKILL_GROUPS } from '../data/mockData';
-import { sanitizeHref, sanitizeMailto } from '../utils/safeUrl';
+import {
+  sanitizeHref,
+  sanitizeMailto,
+  sanitizePhoneHref,
+  sanitizeWhatsAppHref,
+} from '../utils/safeUrl';
 import { MediaFrame } from './MediaFrame';
 import { SkillStackDiagram } from './SkillStackDiagram';
 
@@ -82,6 +87,31 @@ export const AboutView: React.FC<AboutViewProps> = ({
                 </a>
               </div>
             )}
+            {sanitizePhoneHref(profile.phone) && (
+              <div className="flex justify-between gap-4 py-1">
+                <span className="text-[#5C5F57]">Phone</span>
+                <a
+                  href={sanitizePhoneHref(profile.phone)}
+                  className="text-[#151614] hover:text-[#2C566E] font-mono text-xs transition-colors"
+                >
+                  {profile.phone}
+                </a>
+              </div>
+            )}
+            {sanitizeWhatsAppHref(profile.whatsapp) && (
+              <div className="flex justify-between gap-4 py-1">
+                <span className="text-[#5C5F57]">WhatsApp</span>
+                <a
+                  href={sanitizeWhatsAppHref(profile.whatsapp)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[#4B5842] hover:text-[#151614] transition-colors"
+                >
+                  <span>Chat</span>
+                  <ArrowUpRight size={14} />
+                </a>
+              </div>
+            )}
             {sanitizeHref(profile.githubUrl) && (
               <div className="flex justify-between gap-4 py-1">
                 <span className="text-[#5C5F57]">GitHub</span>
@@ -92,6 +122,34 @@ export const AboutView: React.FC<AboutViewProps> = ({
                   className="inline-flex items-center gap-1 text-[#151614] hover:text-[#4B5842] transition-colors"
                 >
                   <span>View profile</span>
+                  <ArrowUpRight size={14} />
+                </a>
+              </div>
+            )}
+            {sanitizeHref(profile.linkedinUrl) && (
+              <div className="flex justify-between gap-4 py-1">
+                <span className="text-[#5C5F57]">LinkedIn</span>
+                <a
+                  href={sanitizeHref(profile.linkedinUrl)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[#151614] hover:text-[#2C566E] transition-colors"
+                >
+                  <span>View profile</span>
+                  <ArrowUpRight size={14} />
+                </a>
+              </div>
+            )}
+            {sanitizeHref(profile.websiteUrl) && (
+              <div className="flex justify-between gap-4 py-1">
+                <span className="text-[#5C5F57]">Website</span>
+                <a
+                  href={sanitizeHref(profile.websiteUrl)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[#151614] hover:text-[#2C566E] transition-colors"
+                >
+                  <span>Visit</span>
                   <ArrowUpRight size={14} />
                 </a>
               </div>

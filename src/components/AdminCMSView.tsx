@@ -19,7 +19,7 @@ import {
   ProjectCategory,
   SiteProfile,
 } from '../types';
-import { sanitizeHref, sanitizeMailto } from '../utils/safeUrl';
+import { sanitizeHref, sanitizeMailto, sanitizePhoneHref, sanitizeWhatsAppHref } from '../utils/safeUrl';
 import {
   ADMIN_EMAIL,
   auth,
@@ -120,6 +120,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
   const [projGithubUrl, setProjGithubUrl] = useState('');
   const [projLiveUrl, setProjLiveUrl] = useState('');
   const [projFeatured, setProjFeatured] = useState(false);
+  const [projOrder, setProjOrder] = useState('1');
   const [showProjectForm, setShowProjectForm] = useState(false);
 
   // Article editor state
@@ -132,6 +133,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
   const [artBody, setArtBody] = useState('');
   const [artImageUrl, setArtImageUrl] = useState('');
   const [artPublished, setArtPublished] = useState(true);
+  const [artOrder, setArtOrder] = useState('1');
   const [showArticleForm, setShowArticleForm] = useState(false);
 
   // Profile editor state
@@ -422,6 +424,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
     setProjGithubUrl('');
     setProjLiveUrl('');
     setProjFeatured(false);
+    setProjOrder(String(projects.length + 1));
     setShowProjectForm(true);
   };
 
@@ -440,6 +443,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
     setProjGithubUrl(p.githubUrl || '');
     setProjLiveUrl(p.liveUrl || '');
     setProjFeatured(Boolean(p.featured));
+    setProjOrder(String(p.order ?? 1));
     setShowProjectForm(true);
   };
 
@@ -473,26 +477,29 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
       return;
     }
 
-    const basePayload = {
-      title: title.slice(0, 120),
-      slug,
-      category: projCategory,
-      year: projYear.trim().slice(0, 10) || '2026',
-      role: (projRole.trim() || 'Developer').slice(0, 80),
-      summary: projSummary.trim().slice(0, 320),
-      challenge: projChallenge.trim().slice(0, 2000),
-      solution: projSolution.trim().slice(0, 2000),
-      outcomes,
-      techStack,
-      imageUrl: sanitizeHref(rawImg).slice(0, 500),
-      githubUrl: sanitizeHref(rawGit).slice(0, 500),
-      liveUrl: sanitizeHref(rawLive).slice(0, 500),
-      featured: projFeatured,
-      order: editingProjectId
-        ? projects.find((p) => p.id === editingProjectId)?.order ?? projects.length + 1
-        : projects.length + 1,
-      updatedAt: serverTimestamp(),
-    };
+      const parsedOrder = Number(projOrder);
+      const safeOrder = Number.isFinite(parsedOrder)
+        ? Math.max(0, Math.min(9999, Math.round(parsedOrder)))
+        : projects.length + 1;
+
+      const basePayload = {
+        title: title.slice(0, 120),
+        slug,
+        category: projCategory,
+        year: projYear.trim().slice(0, 10) || '2026',
+        role: (projRole.trim() || 'Developer').slice(0, 80),
+        summary: projSummary.trim().slice(0, 320),
+        challenge: projChallenge.trim().slice(0, 2000),
+        solution: projSolution.trim().slice(0, 2000),
+        outcomes,
+        techStack,
+        imageUrl: sanitizeHref(rawImg).slice(0, 500),
+        githubUrl: sanitizeHref(rawGit).slice(0, 500),
+        liveUrl: sanitizeHref(rawLive).slice(0, 500),
+        featured: projFeatured,
+        order: safeOrder,
+        updatedAt: serverTimestamp(),
+      };
 
     setSaving(true);
     try {
@@ -589,6 +596,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
     setArtBody('');
     setArtImageUrl('');
     setArtPublished(true);
+    setArtOrder(String(articles.length + 1));
     setShowArticleForm(true);
   };
 
@@ -602,6 +610,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
     setArtBody(a.paragraphs.join('\n\n'));
     setArtImageUrl(a.imageUrl || '');
     setArtPublished(Boolean(a.published));
+    setArtOrder(String(a.order ?? 1));
     setShowArticleForm(true);
   };
 
@@ -627,6 +636,11 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
     }
 
     const docId = editingArticleId || `${slugify(title)}-${Date.now().toString(36)}`;
+    const parsedOrder = Number(artOrder);
+    const safeOrder = Number.isFinite(parsedOrder)
+      ? Math.max(0, Math.min(9999, Math.round(parsedOrder)))
+      : articles.length + 1;
+
     const basePayload = {
       title: title.slice(0, 160),
       category: artCategory,
@@ -636,9 +650,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
       paragraphs,
       imageUrl: sanitizeHref(rawArtImg).slice(0, 500),
       published: artPublished,
-      order: editingArticleId
-        ? articles.find((a) => a.id === editingArticleId)?.order ?? articles.length + 1
-        : articles.length + 1,
+      order: safeOrder,
       updatedAt: serverTimestamp(),
     };
 
@@ -726,15 +738,35 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
     setActionError('');
     const rawGithub = (profForm.githubUrl || '').trim();
     const rawLinkedin = (profForm.linkedinUrl || '').trim();
+    const rawX = (profForm.xUrl || '').trim();
+    const rawWebsite = (profForm.websiteUrl || '').trim();
     const rawPortrait = (profForm.portraitUrl || '').trim();
+    const rawHeroPortrait = (profForm.heroPortraitUrl || '').trim();
+    const rawPhone = (profForm.phone || '').trim();
+    const rawWhatsapp = (profForm.whatsapp || '').trim();
+
     if (
       (rawGithub && !sanitizeHref(rawGithub)) ||
       (rawLinkedin && !sanitizeHref(rawLinkedin)) ||
-      (rawPortrait && !sanitizeHref(rawPortrait))
+      (rawX && !sanitizeHref(rawX)) ||
+      (rawWebsite && !sanitizeHref(rawWebsite)) ||
+      (rawPortrait && !sanitizeHref(rawPortrait)) ||
+      (rawHeroPortrait && !sanitizeHref(rawHeroPortrait))
     ) {
       setActionError('Profile URLs must start with https://, http://, or a single-slash relative path.');
       return;
     }
+
+    if (rawPhone && !sanitizePhoneHref(rawPhone)) {
+      setActionError('Enter a valid phone number (7 to 20 digits, optional leading +).');
+      return;
+    }
+
+    if (rawWhatsapp && !sanitizeWhatsAppHref(rawWhatsapp)) {
+      setActionError('WhatsApp must be a phone number (7 to 20 digits) or an https://wa.me/... link.');
+      return;
+    }
+
     setSaving(true);
     try {
       await setDoc(doc(db, 'siteConfig', 'profile'), {
@@ -746,19 +778,29 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
         degree: profForm.degree.trim().slice(0, 160),
         availability: profForm.availability.trim().slice(0, 120),
         email: profForm.email.trim().slice(0, 160),
+        phone: rawPhone.slice(0, 40),
+        whatsapp: rawWhatsapp.slice(0, 200),
         githubUrl: sanitizeHref(rawGithub).slice(0, 300),
         linkedinUrl: sanitizeHref(rawLinkedin).slice(0, 300),
+        xUrl: sanitizeHref(rawX).slice(0, 300),
+        websiteUrl: sanitizeHref(rawWebsite).slice(0, 300),
         location: profForm.location.trim().slice(0, 100),
         portraitUrl: sanitizeHref(rawPortrait).slice(0, 500),
+        heroPortraitUrl: sanitizeHref(rawHeroPortrait).slice(0, 500),
+        heroGreeting: (profForm.heroGreeting || '').trim().slice(0, 60),
+        aboutIntro: (profForm.aboutIntro || '').trim().slice(0, 600),
+        footerNote: (profForm.footerNote || '').trim().slice(0, 320),
+        closingTitle: (profForm.closingTitle || '').trim().slice(0, 160),
         updatedAt: serverTimestamp(),
       });
       await onDataChanged();
       onToast('Profile saved.');
     } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
       try {
         handleFirestoreError(error, OperationType.WRITE, 'siteConfig/profile');
       } catch {
-        setActionError('Could not save profile changes.');
+        setActionError(`Could not save profile changes (${detail}).`);
       }
     } finally {
       setSaving(false);
@@ -1238,10 +1280,23 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                   </div>
                 </div>
 
-                <label className="inline-flex items-center gap-2 text-sm text-[#151614]">
-                  <input type="checkbox" checked={projFeatured} onChange={(e) => setProjFeatured(e.target.checked)} />
-                  <span>Feature on home page</span>
-                </label>
+                <div className="flex flex-wrap items-center gap-6">
+                  <label className="inline-flex items-center gap-2 text-sm text-[#151614]">
+                    <input type="checkbox" checked={projFeatured} onChange={(e) => setProjFeatured(e.target.checked)} />
+                    <span>Feature on home page</span>
+                  </label>
+                  <label className="inline-flex items-center gap-2 text-xs font-medium text-[#151614]">
+                    <span>Display order</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={9999}
+                      value={projOrder}
+                      onChange={(e) => setProjOrder(e.target.value)}
+                      className="w-20 px-2.5 py-1.5 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842] tabular-nums"
+                    />
+                  </label>
+                </div>
 
                 <div className="flex items-center gap-3 pt-2">
                   <button type="submit" disabled={saving} className="px-5 py-2.5 bg-[#151614] text-[#F6F4EF] hover:bg-[#4B5842] text-xs font-medium rounded-sm transition-colors">
@@ -1259,7 +1314,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                 <div key={p.id} className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="space-y-1 min-w-0">
                     <p className="text-xs font-mono text-[#5C5F57] tabular-nums">
-                      {p.category} · {p.year} {p.featured ? '· Featured' : ''}
+                      #{p.order ?? 1} · {p.category} · {p.year} {p.featured ? '· Featured' : ''}
                     </p>
                     <h3 className="font-display text-lg font-medium text-[#151614] truncate">{p.title}</h3>
                   </div>
@@ -1360,10 +1415,23 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                   <label className="block text-xs font-medium">Cover image URL (optional)</label>
                   <input maxLength={500} value={artImageUrl} onChange={(e) => setArtImageUrl(e.target.value)} className="w-full px-3 py-2 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842]" />
                 </div>
-                <label className="inline-flex items-center gap-2 text-sm text-[#151614]">
-                  <input type="checkbox" checked={artPublished} onChange={(e) => setArtPublished(e.target.checked)} />
-                  <span>Published publicly</span>
-                </label>
+                <div className="flex flex-wrap items-center gap-6">
+                  <label className="inline-flex items-center gap-2 text-sm text-[#151614]">
+                    <input type="checkbox" checked={artPublished} onChange={(e) => setArtPublished(e.target.checked)} />
+                    <span>Published publicly</span>
+                  </label>
+                  <label className="inline-flex items-center gap-2 text-xs font-medium text-[#151614]">
+                    <span>Display order</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={9999}
+                      value={artOrder}
+                      onChange={(e) => setArtOrder(e.target.value)}
+                      className="w-20 px-2.5 py-1.5 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842] tabular-nums"
+                    />
+                  </label>
+                </div>
                 <div className="flex items-center gap-3 pt-2">
                   <button type="submit" disabled={saving} className="px-5 py-2.5 bg-[#151614] text-[#F6F4EF] hover:bg-[#4B5842] text-xs font-medium rounded-sm transition-colors">
                     {saving ? 'Saving...' : 'Save note'}
@@ -1379,8 +1447,8 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
               {articles.map((a) => (
                 <div key={a.id} className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="space-y-1 min-w-0">
-                    <p className="text-xs font-mono text-[#5C5F57]">
-                      {a.category} · {a.dateLabel} · {a.published ? 'Published' : 'Draft'}
+                    <p className="text-xs font-mono text-[#5C5F57] tabular-nums">
+                      #{a.order ?? 1} · {a.category} · {a.dateLabel} · {a.published ? 'Published' : 'Draft'}
                     </p>
                     <h3 className="font-display text-lg font-medium text-[#151614] truncate">{a.title}</h3>
                   </div>
@@ -1413,66 +1481,147 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
 
         {/* PROFILE TAB */}
         {tab === 'profile' && (
-          <form onSubmit={handleSaveProfile} className="bg-white border border-[#DFDBD2] rounded-sm p-6 md:p-8 space-y-5 max-w-3xl">
-            <h2 className="font-display text-2xl font-medium">Public profile details</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-              <div className="space-y-1.5">
-                <label className="block text-xs font-medium">Full name</label>
-                <input required maxLength={80} value={profForm.fullName} onChange={(e) => setProfForm({ ...profForm, fullName: e.target.value })} className="w-full px-3 py-2 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842]" />
+          <form onSubmit={handleSaveProfile} className="bg-white border border-[#DFDBD2] rounded-sm p-6 md:p-8 space-y-8 max-w-3xl">
+            <div className="space-y-1">
+              <h2 className="font-display text-2xl font-medium">Public profile & site content</h2>
+              <p className="text-xs text-[#5C5F57]">
+                Changes saved here update your home page, about page, contact page, and footer immediately.
+              </p>
+            </div>
+
+            {/* Section 1: Identity & Contact */}
+            <div className="space-y-4">
+              <h3 className="text-xs font-mono uppercase tracking-[0.06em] text-[#2C566E] border-b border-[#EAE7DF] pb-2">
+                Identity & Contact
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium">Full name</label>
+                  <input required maxLength={80} value={profForm.fullName} onChange={(e) => setProfForm({ ...profForm, fullName: e.target.value })} className="w-full px-3 py-2 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842]" />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium">Public contact email</label>
+                  <input required type="email" maxLength={160} value={profForm.email} onChange={(e) => setProfForm({ ...profForm, email: e.target.value })} className="w-full px-3 py-2 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842]" />
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <label className="block text-xs font-medium">Contact email</label>
-                <input required type="email" maxLength={160} value={profForm.email} onChange={(e) => setProfForm({ ...profForm, email: e.target.value })} className="w-full px-3 py-2 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842]" />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium">Phone number (optional)</label>
+                  <input maxLength={40} value={profForm.phone || ''} onChange={(e) => setProfForm({ ...profForm, phone: e.target.value })} placeholder="+233 50 000 0000" className="w-full px-3 py-2 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842]" />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium">WhatsApp (number or wa.me link)</label>
+                  <input maxLength={200} value={profForm.whatsapp || ''} onChange={(e) => setProfForm({ ...profForm, whatsapp: e.target.value })} placeholder="+233500000000 or https://wa.me/233500000000" className="w-full px-3 py-2 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842]" />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium">Availability</label>
+                  <input required maxLength={120} value={profForm.availability} onChange={(e) => setProfForm({ ...profForm, availability: e.target.value })} className="w-full px-3 py-2 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842]" />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium">Location</label>
+                  <input required maxLength={100} value={profForm.location} onChange={(e) => setProfForm({ ...profForm, location: e.target.value })} className="w-full px-3 py-2 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842]" />
+                </div>
               </div>
             </div>
-            <div className="space-y-1.5">
-              <label className="block text-xs font-medium">Hero headline</label>
-              <input required maxLength={160} value={profForm.headline} onChange={(e) => setProfForm({ ...profForm, headline: e.target.value })} className="w-full px-3 py-2 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842]" />
+
+            {/* Section 2: Social & Web Links */}
+            <div className="space-y-4">
+              <h3 className="text-xs font-mono uppercase tracking-[0.06em] text-[#2C566E] border-b border-[#EAE7DF] pb-2">
+                Social & Web Links
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium">GitHub URL</label>
+                  <input maxLength={300} value={profForm.githubUrl || ''} onChange={(e) => setProfForm({ ...profForm, githubUrl: e.target.value })} placeholder="https://github.com/your-username" className="w-full px-3 py-2 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842]" />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium">LinkedIn URL</label>
+                  <input maxLength={300} value={profForm.linkedinUrl || ''} onChange={(e) => setProfForm({ ...profForm, linkedinUrl: e.target.value })} placeholder="https://linkedin.com/in/your-username" className="w-full px-3 py-2 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842]" />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium">X (Twitter) URL</label>
+                  <input maxLength={300} value={profForm.xUrl || ''} onChange={(e) => setProfForm({ ...profForm, xUrl: e.target.value })} placeholder="https://x.com/your-handle" className="w-full px-3 py-2 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842]" />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium">Personal website URL</label>
+                  <input maxLength={300} value={profForm.websiteUrl || ''} onChange={(e) => setProfForm({ ...profForm, websiteUrl: e.target.value })} placeholder="https://yourdomain.com" className="w-full px-3 py-2 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842]" />
+                </div>
+              </div>
+              <p className="text-[11px] text-[#5C5F57]">Leave any link blank to hide it from the public site.</p>
             </div>
-            <div className="space-y-1.5">
-              <label className="block text-xs font-medium">Hero tagline</label>
-              <textarea required rows={2} maxLength={320} value={profForm.tagline} onChange={(e) => setProfForm({ ...profForm, tagline: e.target.value })} className="w-full px-3 py-2 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842]" />
-            </div>
-            <div className="space-y-1.5">
-              <label className="block text-xs font-medium">Biography (separate paragraphs with blank line)</label>
-              <textarea required rows={6} maxLength={2000} value={profForm.bio} onChange={(e) => setProfForm({ ...profForm, bio: e.target.value })} className="w-full px-3 py-2 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842]" />
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-              <div className="space-y-1.5">
-                <label className="block text-xs font-medium">Program / track</label>
-                <input required maxLength={160} value={profForm.university} onChange={(e) => setProfForm({ ...profForm, university: e.target.value })} className="w-full px-3 py-2 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842]" />
+
+            {/* Section 3: Hero & Site Copy */}
+            <div className="space-y-4">
+              <h3 className="text-xs font-mono uppercase tracking-[0.06em] text-[#2C566E] border-b border-[#EAE7DF] pb-2">
+                Hero & Site Copy
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium">Hero greeting (optional)</label>
+                  <input maxLength={60} value={profForm.heroGreeting || ''} onChange={(e) => setProfForm({ ...profForm, heroGreeting: e.target.value })} placeholder="Hi, I am" className="w-full px-3 py-2 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842]" />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium">Hero headline</label>
+                  <input required maxLength={160} value={profForm.headline} onChange={(e) => setProfForm({ ...profForm, headline: e.target.value })} className="w-full px-3 py-2 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842]" />
+                </div>
               </div>
               <div className="space-y-1.5">
-                <label className="block text-xs font-medium">Status label</label>
-                <input required maxLength={160} value={profForm.degree} onChange={(e) => setProfForm({ ...profForm, degree: e.target.value })} className="w-full px-3 py-2 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842]" />
+                <label className="block text-xs font-medium">Hero tagline</label>
+                <textarea required rows={2} maxLength={320} value={profForm.tagline} onChange={(e) => setProfForm({ ...profForm, tagline: e.target.value })} className="w-full px-3 py-2 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842]" />
+              </div>
+              <div className="space-y-1.5">
+                <label className="block text-xs font-medium">Home intro summary (optional)</label>
+                <textarea rows={3} maxLength={600} value={profForm.aboutIntro || ''} onChange={(e) => setProfForm({ ...profForm, aboutIntro: e.target.value })} placeholder="Short paragraph shown in the home page overview band." className="w-full px-3 py-2 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842]" />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium">Closing banner heading (optional)</label>
+                  <input maxLength={160} value={profForm.closingTitle || ''} onChange={(e) => setProfForm({ ...profForm, closingTitle: e.target.value })} placeholder="Have a security challenge or web project in mind?" className="w-full px-3 py-2 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842]" />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium">Footer tagline (optional)</label>
+                  <input maxLength={320} value={profForm.footerNote || ''} onChange={(e) => setProfForm({ ...profForm, footerNote: e.target.value })} placeholder="Short note shown in the site footer." className="w-full px-3 py-2 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842]" />
+                </div>
               </div>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-              <div className="space-y-1.5">
-                <label className="block text-xs font-medium">Availability</label>
-                <input required maxLength={120} value={profForm.availability} onChange={(e) => setProfForm({ ...profForm, availability: e.target.value })} className="w-full px-3 py-2 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842]" />
+
+            {/* Section 4: About & Portraits */}
+            <div className="space-y-4">
+              <h3 className="text-xs font-mono uppercase tracking-[0.06em] text-[#2C566E] border-b border-[#EAE7DF] pb-2">
+                About & Portraits
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium">Program / university</label>
+                  <input required maxLength={160} value={profForm.university} onChange={(e) => setProfForm({ ...profForm, university: e.target.value })} className="w-full px-3 py-2 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842]" />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium">Degree / status label</label>
+                  <input required maxLength={160} value={profForm.degree} onChange={(e) => setProfForm({ ...profForm, degree: e.target.value })} className="w-full px-3 py-2 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842]" />
+                </div>
               </div>
               <div className="space-y-1.5">
-                <label className="block text-xs font-medium">Location</label>
-                <input required maxLength={100} value={profForm.location} onChange={(e) => setProfForm({ ...profForm, location: e.target.value })} className="w-full px-3 py-2 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842]" />
+                <label className="block text-xs font-medium">Biography (separate paragraphs with blank line)</label>
+                <textarea required rows={6} maxLength={2000} value={profForm.bio} onChange={(e) => setProfForm({ ...profForm, bio: e.target.value })} className="w-full px-3 py-2 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842]" />
               </div>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-              <div className="space-y-1.5">
-                <label className="block text-xs font-medium">GitHub URL</label>
-                <input maxLength={300} value={profForm.githubUrl || ''} onChange={(e) => setProfForm({ ...profForm, githubUrl: e.target.value })} className="w-full px-3 py-2 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842]" />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium">About page portrait URL</label>
+                  <input maxLength={500} value={profForm.portraitUrl || ''} onChange={(e) => setProfForm({ ...profForm, portraitUrl: e.target.value })} placeholder="https://..." className="w-full px-3 py-2 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842]" />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium">Hero portrait URL (optional override)</label>
+                  <input maxLength={500} value={profForm.heroPortraitUrl || ''} onChange={(e) => setProfForm({ ...profForm, heroPortraitUrl: e.target.value })} placeholder="https://..." className="w-full px-3 py-2 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842]" />
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <label className="block text-xs font-medium">LinkedIn URL</label>
-                <input maxLength={300} value={profForm.linkedinUrl || ''} onChange={(e) => setProfForm({ ...profForm, linkedinUrl: e.target.value })} className="w-full px-3 py-2 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842]" />
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <label className="block text-xs font-medium">Portrait URL</label>
-              <input maxLength={500} value={profForm.portraitUrl || ''} onChange={(e) => setProfForm({ ...profForm, portraitUrl: e.target.value })} className="w-full px-3 py-2 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842]" />
               <p className="text-[11px] text-[#5C5F57]">Firebase Storage requires the paid Blaze plan; external image URLs or static repo assets keep this free on Firebase Spark.</p>
             </div>
-            <button type="submit" disabled={saving} className="px-6 py-2.5 bg-[#151614] text-[#F6F4EF] hover:bg-[#4B5842] text-sm font-medium rounded-sm transition-colors">
+
+            <button type="submit" disabled={saving} className="px-6 py-2.5 bg-[#151614] text-[#F6F4EF] hover:bg-[#4B5842] disabled:opacity-60 text-sm font-medium rounded-sm transition-colors">
               {saving ? 'Saving...' : 'Save profile'}
             </button>
           </form>

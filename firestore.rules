@@ -38,6 +38,10 @@ service cloud.firestore {
       return val is string && val.size() >= minLen && val.size() <= maxLen;
     }
 
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
     function isValidOptionalUrl(data, key, maxLen) {
       return !(key in data) || (
         data[key] is string
@@ -133,8 +137,10 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'fullName', 'headline', 'tagline', 'bio', 'university',
-          'degree', 'availability', 'email', 'githubUrl', 'linkedinUrl',
-          'location', 'portraitUrl', 'updatedAt'
+          'degree', 'availability', 'email', 'phone', 'whatsapp',
+          'githubUrl', 'linkedinUrl', 'xUrl', 'websiteUrl',
+          'location', 'portraitUrl', 'heroPortraitUrl', 'heroGreeting',
+          'aboutIntro', 'footerNote', 'closingTitle', 'updatedAt'
         ])
         && isValidString(data.fullName, 1, 80)
         && isValidString(data.headline, 1, 160)
@@ -145,10 +151,19 @@ service cloud.firestore {
         && isValidString(data.availability, 1, 120)
         && isValidString(data.email, 3, 160)
         && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && isValidOptionalString(data, 'phone', 40)
+        && isValidOptionalString(data, 'whatsapp', 200)
         && isValidOptionalUrl(data, 'githubUrl', 300)
         && isValidOptionalUrl(data, 'linkedinUrl', 300)
+        && isValidOptionalUrl(data, 'xUrl', 300)
+        && isValidOptionalUrl(data, 'websiteUrl', 300)
         && isValidString(data.location, 1, 100)
         && isValidOptionalUrl(data, 'portraitUrl', 500)
+        && isValidOptionalUrl(data, 'heroPortraitUrl', 500)
+        && isValidOptionalString(data, 'heroGreeting', 60)
+        && isValidOptionalString(data, 'aboutIntro', 600)
+        && isValidOptionalString(data, 'footerNote', 320)
+        && isValidOptionalString(data, 'closingTitle', 160)
         && data.updatedAt is timestamp;
     }
 
@@ -224,8 +239,10 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'fullName', 'headline', 'tagline', 'bio', 'university',
-          'degree', 'availability', 'email', 'githubUrl', 'linkedinUrl',
-          'location', 'portraitUrl', 'updatedAt'
+          'degree', 'availability', 'email', 'phone', 'whatsapp',
+          'githubUrl', 'linkedinUrl', 'xUrl', 'websiteUrl',
+          'location', 'portraitUrl', 'heroPortraitUrl', 'heroGreeting',
+          'aboutIntro', 'footerNote', 'closingTitle', 'updatedAt'
         ]);
       allow delete: if false;
     }
