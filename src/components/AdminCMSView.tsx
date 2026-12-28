@@ -67,6 +67,18 @@ const slugify = (val: string) =>
     .replace(/^-+|-+$/g, '')
     .slice(0, 120) || 'item';
 
+const normalizeUrlInput = (raw: string): string => {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return trimmed;
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)) return trimmed;
+  // Auto-prepend https:// for bare domains like "github.com/username"
+  if (/^[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+(\/[^\s]*)?$/.test(trimmed)) {
+    return `https://${trimmed}`;
+  }
+  return trimmed;
+};
+
 export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
   profile,
   onExitToSite,
@@ -138,6 +150,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
 
   // Profile editor state
   const [profForm, setProfForm] = useState<SiteProfile>(profile);
+  const [profileStatus, setProfileStatus] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -736,14 +749,18 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     setActionError('');
-    const rawGithub = (profForm.githubUrl || '').trim();
-    const rawLinkedin = (profForm.linkedinUrl || '').trim();
-    const rawX = (profForm.xUrl || '').trim();
-    const rawWebsite = (profForm.websiteUrl || '').trim();
-    const rawPortrait = (profForm.portraitUrl || '').trim();
-    const rawHeroPortrait = (profForm.heroPortraitUrl || '').trim();
+    setProfileStatus(null);
+    const rawGithub = normalizeUrlInput(profForm.githubUrl || '');
+    const rawLinkedin = normalizeUrlInput(profForm.linkedinUrl || '');
+    const rawX = normalizeUrlInput(profForm.xUrl || '');
+    const rawWebsite = normalizeUrlInput(profForm.websiteUrl || '');
+    const rawPortrait = normalizeUrlInput(profForm.portraitUrl || '');
+    const rawHeroPortrait = normalizeUrlInput(profForm.heroPortraitUrl || '');
     const rawPhone = (profForm.phone || '').trim();
     const rawWhatsapp = (profForm.whatsapp || '').trim();
+    const normalizedWhatsapp = /^https?:\/\//i.test(rawWhatsapp) || /^wa\.me\//i.test(rawWhatsapp)
+      ? normalizeUrlInput(rawWhatsapp)
+      : rawWhatsapp;
 
     if (
       (rawGithub && !sanitizeHref(rawGithub)) ||
@@ -753,54 +770,71 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
       (rawPortrait && !sanitizeHref(rawPortrait)) ||
       (rawHeroPortrait && !sanitizeHref(rawHeroPortrait))
     ) {
-      setActionError('Profile URLs must start with https://, http://, or a single-slash relative path.');
+      const msg = 'Profile URLs must be valid links (for example https://github.com/your-username) or start with /.';
+      setActionError(msg);
+      setProfileStatus({ type: 'error', text: msg });
       return;
     }
 
     if (rawPhone && !sanitizePhoneHref(rawPhone)) {
-      setActionError('Enter a valid phone number (7 to 20 digits, optional leading +).');
+      const msg = 'Enter a valid phone number (7 to 20 digits, optional leading +).';
+      setActionError(msg);
+      setProfileStatus({ type: 'error', text: msg });
       return;
     }
 
-    if (rawWhatsapp && !sanitizeWhatsAppHref(rawWhatsapp)) {
-      setActionError('WhatsApp must be a phone number (7 to 20 digits) or an https://wa.me/... link.');
+    if (normalizedWhatsapp && !sanitizeWhatsAppHref(normalizedWhatsapp)) {
+      const msg = 'WhatsApp must be a phone number (7 to 20 digits) or an https://wa.me/... link.';
+      setActionError(msg);
+      setProfileStatus({ type: 'error', text: msg });
       return;
     }
+
+    const savedPayload = {
+      fullName: profForm.fullName.trim().slice(0, 80),
+      headline: profForm.headline.trim().slice(0, 160),
+      tagline: profForm.tagline.trim().slice(0, 320),
+      bio: profForm.bio.trim().slice(0, 2000),
+      university: profForm.university.trim().slice(0, 160),
+      degree: profForm.degree.trim().slice(0, 160),
+      availability: profForm.availability.trim().slice(0, 120),
+      email: profForm.email.trim().slice(0, 160),
+      phone: rawPhone.slice(0, 40),
+      whatsapp: normalizedWhatsapp.slice(0, 200),
+      githubUrl: sanitizeHref(rawGithub).slice(0, 300),
+      linkedinUrl: sanitizeHref(rawLinkedin).slice(0, 300),
+      xUrl: sanitizeHref(rawX).slice(0, 300),
+      websiteUrl: sanitizeHref(rawWebsite).slice(0, 300),
+      location: profForm.location.trim().slice(0, 100),
+      portraitUrl: sanitizeHref(rawPortrait).slice(0, 500),
+      heroPortraitUrl: sanitizeHref(rawHeroPortrait).slice(0, 500),
+      heroGreeting: (profForm.heroGreeting || '').trim().slice(0, 60),
+      aboutIntro: (profForm.aboutIntro || '').trim().slice(0, 600),
+      footerNote: (profForm.footerNote || '').trim().slice(0, 320),
+      closingTitle: (profForm.closingTitle || '').trim().slice(0, 160),
+    };
 
     setSaving(true);
     try {
       await setDoc(doc(db, 'siteConfig', 'profile'), {
-        fullName: profForm.fullName.trim().slice(0, 80),
-        headline: profForm.headline.trim().slice(0, 160),
-        tagline: profForm.tagline.trim().slice(0, 320),
-        bio: profForm.bio.trim().slice(0, 2000),
-        university: profForm.university.trim().slice(0, 160),
-        degree: profForm.degree.trim().slice(0, 160),
-        availability: profForm.availability.trim().slice(0, 120),
-        email: profForm.email.trim().slice(0, 160),
-        phone: rawPhone.slice(0, 40),
-        whatsapp: rawWhatsapp.slice(0, 200),
-        githubUrl: sanitizeHref(rawGithub).slice(0, 300),
-        linkedinUrl: sanitizeHref(rawLinkedin).slice(0, 300),
-        xUrl: sanitizeHref(rawX).slice(0, 300),
-        websiteUrl: sanitizeHref(rawWebsite).slice(0, 300),
-        location: profForm.location.trim().slice(0, 100),
-        portraitUrl: sanitizeHref(rawPortrait).slice(0, 500),
-        heroPortraitUrl: sanitizeHref(rawHeroPortrait).slice(0, 500),
-        heroGreeting: (profForm.heroGreeting || '').trim().slice(0, 60),
-        aboutIntro: (profForm.aboutIntro || '').trim().slice(0, 600),
-        footerNote: (profForm.footerNote || '').trim().slice(0, 320),
-        closingTitle: (profForm.closingTitle || '').trim().slice(0, 160),
+        ...savedPayload,
         updatedAt: serverTimestamp(),
       });
+      setProfForm(savedPayload);
       await onDataChanged();
+      setProfileStatus({
+        type: 'success',
+        text: 'Saved to Firestore. Your changes are now live on the site.',
+      });
       onToast('Profile saved.');
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
       try {
         handleFirestoreError(error, OperationType.WRITE, 'siteConfig/profile');
       } catch {
-        setActionError(`Could not save profile changes (${detail}).`);
+        const msg = `Could not save profile changes (${detail}).`;
+        setActionError(msg);
+        setProfileStatus({ type: 'error', text: msg });
       }
     } finally {
       setSaving(false);
@@ -1072,7 +1106,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                 { key: 'inquiries', label: unreadCount > 0 ? `Messages (${unreadCount})` : 'Messages' },
                 { key: 'projects', label: 'Projects' },
                 { key: 'articles', label: 'Research Notes' },
-                { key: 'profile', label: 'Profile' },
+                { key: 'profile', label: 'Profile & Links' },
               ] as { key: AdminTab; label: string }[]
             ).map((item) => (
               <button
@@ -1508,10 +1542,16 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                 <div className="space-y-1.5">
                   <label className="block text-xs font-medium">Phone number (optional)</label>
                   <input maxLength={40} value={profForm.phone || ''} onChange={(e) => setProfForm({ ...profForm, phone: e.target.value })} placeholder="+233 50 000 0000" className="w-full px-3 py-2 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842]" />
+                  {profForm.phone && sanitizePhoneHref(profForm.phone) && (
+                    <p className="text-[11px] font-mono text-[#4B5842]">Link: {sanitizePhoneHref(profForm.phone)}</p>
+                  )}
                 </div>
                 <div className="space-y-1.5">
                   <label className="block text-xs font-medium">WhatsApp (number or wa.me link)</label>
                   <input maxLength={200} value={profForm.whatsapp || ''} onChange={(e) => setProfForm({ ...profForm, whatsapp: e.target.value })} placeholder="+233500000000 or https://wa.me/233500000000" className="w-full px-3 py-2 bg-[#F6F4EF] border border-[#DFDBD2] text-sm rounded-sm focus:outline-none focus:border-[#4B5842]" />
+                  {profForm.whatsapp && sanitizeWhatsAppHref(normalizeUrlInput(profForm.whatsapp)) && (
+                    <p className="text-[11px] font-mono text-[#4B5842] break-all">Link: {sanitizeWhatsAppHref(normalizeUrlInput(profForm.whatsapp))}</p>
+                  )}
                 </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
@@ -1621,9 +1661,31 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
               <p className="text-[11px] text-[#5C5F57]">Firebase Storage requires the paid Blaze plan; external image URLs or static repo assets keep this free on Firebase Spark.</p>
             </div>
 
-            <button type="submit" disabled={saving} className="px-6 py-2.5 bg-[#151614] text-[#F6F4EF] hover:bg-[#4B5842] disabled:opacity-60 text-sm font-medium rounded-sm transition-colors">
-              {saving ? 'Saving...' : 'Save profile'}
-            </button>
+            {profileStatus && (
+              <div
+                role="alert"
+                className={`p-3.5 text-xs rounded-[2px] border ${
+                  profileStatus.type === 'success'
+                    ? 'border-[#4B5842]/35 bg-[#EAECE6] text-[#3D4A36]'
+                    : 'border-[#B91C1C]/30 bg-[#FEF2F2] text-[#991B1B]'
+                }`}
+              >
+                {profileStatus.text}
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-3">
+              <button type="submit" disabled={saving} className="px-6 py-2.5 bg-[#151614] text-[#F6F4EF] hover:bg-[#4B5842] disabled:opacity-60 text-sm font-medium rounded-sm transition-colors">
+                {saving ? 'Saving...' : 'Save profile'}
+              </button>
+              <button
+                type="button"
+                onClick={onExitToSite}
+                className="px-4 py-2.5 border border-[#DFDBD2] hover:border-[#151614] text-sm font-medium rounded-sm transition-colors"
+              >
+                View live site
+              </button>
+            </div>
           </form>
         )}
 
