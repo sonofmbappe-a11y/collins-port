@@ -1,0 +1,253 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedAdminEmail() {
+      return isSignedIn()
+        && request.auth.token.email == 'cbawa83@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedAdminEmail()
+        || (isSignedIn() && request.auth.token.email_verified == true && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalUrl(data, key, maxLen) {
+      return !(key in data) || (
+        data[key] is string
+        && data[key].size() <= maxLen
+        && (
+          data[key] == ''
+          || data[key].matches('^https?://[^\\s]+$')
+          || data[key].matches('^/[^/\\s][^\\s]*$')
+        )
+      );
+    }
+
+    function isValidStringArray(listVal, maxItems) {
+      return listVal is list
+        && listVal.size() <= maxItems
+        && (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= 240));
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll([
+          'title', 'slug', 'category', 'year', 'role', 'summary',
+          'challenge', 'solution', 'outcomes', 'techStack', 'featured',
+          'order', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'slug', 'category', 'year', 'role', 'summary',
+          'challenge', 'solution', 'outcomes', 'techStack', 'imageUrl',
+          'githubUrl', 'liveUrl', 'featured', 'order', 'createdAt', 'updatedAt'
+        ])
+        && isValidString(data.title, 1, 120)
+        && isValidString(data.slug, 1, 120)
+        && data.slug.matches('^[a-z0-9\\-]+$')
+        && data.category in ['Cyber Security', 'Web Development', 'Systems']
+        && isValidString(data.year, 4, 10)
+        && isValidString(data.role, 1, 80)
+        && isValidString(data.summary, 1, 320)
+        && isValidString(data.challenge, 1, 2000)
+        && isValidString(data.solution, 1, 2000)
+        && isValidStringArray(data.outcomes, 8)
+        && isValidStringArray(data.techStack, 12)
+        && isValidOptionalUrl(data, 'imageUrl', 500)
+        && isValidOptionalUrl(data, 'githubUrl', 500)
+        && isValidOptionalUrl(data, 'liveUrl', 500)
+        && data.featured is bool
+        && data.order is number
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidArticle(data) {
+      return data.keys().hasAll([
+          'title', 'category', 'dateLabel', 'readTime', 'summary',
+          'paragraphs', 'published', 'order', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'category', 'dateLabel', 'readTime', 'summary',
+          'paragraphs', 'imageUrl', 'published', 'order', 'createdAt', 'updatedAt'
+        ])
+        && isValidString(data.title, 1, 160)
+        && data.category in ['Cyber Security', 'Web Development', 'Research Notes']
+        && isValidString(data.dateLabel, 1, 40)
+        && isValidString(data.readTime, 1, 30)
+        && isValidString(data.summary, 1, 360)
+        && data.paragraphs is list
+        && data.paragraphs.size() >= 1
+        && data.paragraphs.size() <= 25
+        && data.paragraphs[0] is string
+        && data.paragraphs[0].size() <= 2500
+        && isValidOptionalUrl(data, 'imageUrl', 500)
+        && data.published is bool
+        && data.order is number
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInquiry(data) {
+      return data.keys().hasAll(['name', 'email', 'subject', 'inquiryType', 'message', 'status', 'createdAt'])
+        && data.keys().hasOnly(['name', 'email', 'subject', 'inquiryType', 'message', 'status', 'createdAt'])
+        && isValidString(data.name, 1, 100)
+        && isValidString(data.email, 3, 160)
+        && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && isValidString(data.subject, 1, 160)
+        && data.inquiryType in ['Web Development', 'Cyber Security', 'Internship or Role', 'Collaboration', 'General']
+        && isValidString(data.message, 5, 3000)
+        && data.status in ['unread', 'read', 'replied', 'archived']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSiteProfile(data) {
+      return data.keys().hasAll([
+          'fullName', 'headline', 'tagline', 'bio', 'university',
+          'degree', 'availability', 'email', 'location', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'fullName', 'headline', 'tagline', 'bio', 'university',
+          'degree', 'availability', 'email', 'githubUrl', 'linkedinUrl',
+          'location', 'portraitUrl', 'updatedAt'
+        ])
+        && isValidString(data.fullName, 1, 80)
+        && isValidString(data.headline, 1, 160)
+        && isValidString(data.tagline, 1, 320)
+        && isValidString(data.bio, 1, 2000)
+        && isValidString(data.university, 1, 160)
+        && isValidString(data.degree, 1, 160)
+        && isValidString(data.availability, 1, 120)
+        && isValidString(data.email, 3, 160)
+        && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && isValidOptionalUrl(data, 'githubUrl', 300)
+        && isValidOptionalUrl(data, 'linkedinUrl', 300)
+        && isValidString(data.location, 1, 100)
+        && isValidOptionalUrl(data, 'portraitUrl', 500)
+        && data.updatedAt is timestamp;
+    }
+
+    // Public portfolio projects (admin writes only)
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId);
+      allow list: if resource.data.title is string;
+      allow create: if isAdmin()
+        && isValidId(projectId)
+        && isValidProject(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(projectId)
+        && isValidProject(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'slug', 'category', 'year', 'role', 'summary',
+          'challenge', 'solution', 'outcomes', 'techStack', 'imageUrl',
+          'githubUrl', 'liveUrl', 'featured', 'order', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(projectId);
+    }
+
+    // Public research notes & articles (admin writes only)
+    match /articles/{articleId} {
+      allow get: if isValidId(articleId) && (resource.data.published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+      allow create: if isAdmin()
+        && isValidId(articleId)
+        && isValidArticle(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(articleId)
+        && isValidArticle(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'category', 'dateLabel', 'readTime', 'summary',
+          'paragraphs', 'imageUrl', 'published', 'order', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(articleId);
+    }
+
+    // Private contact inquiries (public create, strictly admin-only read/update/delete)
+    match /inquiries/{inquiryId} {
+      allow get: if isAdmin() && isValidId(inquiryId);
+      allow list: if isAdmin() && resource.data.status in ['unread', 'read', 'replied', 'archived'];
+      allow create: if isValidId(inquiryId)
+        && isValidInquiry(incoming())
+        && incoming().status == 'unread'
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(inquiryId)
+        && isValidInquiry(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isAdmin() && isValidId(inquiryId);
+    }
+
+    // Public profile config
+    match /siteConfig/{docId} {
+      allow get: if docId == 'profile';
+      allow create: if isAdmin()
+        && docId == 'profile'
+        && isValidSiteProfile(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && docId == 'profile'
+        && isValidSiteProfile(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'fullName', 'headline', 'tagline', 'bio', 'university',
+          'degree', 'availability', 'email', 'githubUrl', 'linkedinUrl',
+          'location', 'portraitUrl', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // Admin allowlist (only verified bootstrapped admin may manage)
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && (request.auth.uid == adminUid || isVerifiedAdminEmail());
+      allow list: if isVerifiedAdminEmail() && resource.data.email is string;
+      allow create: if isVerifiedAdminEmail()
+        && isValidId(adminUid)
+        && incoming().keys().hasAll(['email', 'createdAt'])
+        && incoming().keys().hasOnly(['email', 'createdAt'])
+        && isValidString(incoming().email, 3, 160)
+        && incoming().createdAt == request.time;
+      allow update: if isVerifiedAdminEmail()
+        && isValidId(adminUid)
+        && incoming().keys().hasAll(['email', 'createdAt'])
+        && incoming().keys().hasOnly(['email', 'createdAt'])
+        && isValidString(incoming().email, 3, 160)
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email']);
+      allow delete: if isVerifiedAdminEmail() && isValidId(adminUid);
+    }
+  }
+}
