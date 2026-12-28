@@ -60,12 +60,12 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute, onNavigate, fullNa
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-[#F6F4EF]/95 backdrop-blur-sm border-b border-[#E3DFD6]">
-      <div className="max-w-[1280px] mx-auto px-6 h-[68px] flex items-center justify-between gap-8">
+    <header className="sticky top-0 z-40 bg-[#F6F4EF]/95 backdrop-blur-sm border-b border-[#DDD8CE]">
+      <div className="max-w-[1320px] mx-auto px-6 h-[72px] flex items-center justify-between gap-8">
         <a
           href="/"
           onClick={(e) => handleLinkClick(e, 'home')}
-          className="press-tactile font-display text-[17px] font-bold tracking-[-0.025em] text-[#151614] hover:text-[#4B5842] whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4B5842] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F6F4EF] rounded-xs"
+          className="press-tactile font-display text-[17px] font-bold tracking-[-0.025em] text-[#141513] hover:text-[#43513B] whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#43513B] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F6F4EF] rounded-xs"
         >
           {fullName}
         </a>
@@ -86,8 +86,8 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute, onNavigate, fullNa
                 href={item.href}
                 onClick={(e) => handleLinkClick(e, item.key)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`press-tactile py-2 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4B5842] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F6F4EF] rounded-xs ${
-                  isActive ? 'text-[#151614]' : 'text-[#5C5F57] hover:text-[#151614]'
+                className={`press-tactile py-2 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#43513B] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F6F4EF] rounded-xs ${
+                  isActive ? 'text-[#141513]' : 'text-[#5C5F57] hover:text-[#141513]'
                 }`}
               >
                 {item.label}
@@ -96,13 +96,13 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute, onNavigate, fullNa
           })}
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute bottom-0 left-0 h-[1.5px] bg-[#4B5842]"
+            className="pointer-events-none absolute bottom-0 left-0 h-[1.5px] bg-[#43513B]"
             style={{
               width: `${indicator.width}px`,
               transform: `translateX(${indicator.left}px)`,
               opacity: indicator.ready ? 1 : 0,
               transition:
-                'transform 200ms cubic-bezier(0.23, 1, 0.32, 1), width 200ms cubic-bezier(0.23, 1, 0.32, 1), opacity 150ms ease-out',
+                'transform 200ms cubic-bezier(0.22, 1, 0.36, 1), width 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms ease-out',
             }}
           />
         </nav>
@@ -111,7 +111,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute, onNavigate, fullNa
           <a
             href="/contact"
             onClick={(e) => handleLinkClick(e, 'contact')}
-            className="press-tactile hidden md:inline-flex items-center justify-center px-4 py-2 text-xs font-medium bg-[#151614] text-[#F6F4EF] hover:bg-[#2C566E] rounded-[3px] whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2C566E] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F6F4EF]"
+            className="press-tactile hidden md:inline-flex items-center justify-center px-4 py-2 text-xs font-medium bg-[#141513] text-[#F6F4EF] hover:bg-[#43513B] rounded-[3px] whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#43513B] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F6F4EF]"
           >
             Get in touch
           </a>

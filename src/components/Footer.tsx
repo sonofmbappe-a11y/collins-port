@@ -29,18 +29,18 @@ export const Footer: React.FC<FooterProps> = ({ profile, onNavigate }) => {
   const safeMailto = sanitizeMailto(profile.email);
 
   return (
-    <footer className="border-t border-[#DFDBD2] bg-[#ECE9E1] mt-24">
-      <div className="max-w-[1280px] mx-auto px-6 pt-16 pb-10">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-12 pb-14 border-b border-[#D6D1C6]">
+    <footer className="border-t border-[#DDD8CE] bg-[#EDEAE2] mt-24">
+      <div className="max-w-[1320px] mx-auto px-6 pt-16 pb-10">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-12 pb-14 border-b border-[#D5CFC4]">
           <div className="md:col-span-6 space-y-4">
             <a
               href="/"
               onClick={(e) => handleNav(e, 'home')}
-              className="font-display text-2xl font-bold tracking-[-0.025em] text-[#151614] hover:text-[#4B5842] transition-colors inline-block"
+              className="font-display text-2xl font-bold tracking-[-0.025em] text-[#141513] hover:text-[#43513B] transition-colors inline-block"
             >
               {profile.fullName}
             </a>
-            <p className="text-sm text-[#4A4C46] leading-relaxed max-w-md">
+            <p className="text-sm text-[#4D4F48] leading-relaxed max-w-md">
               {profile.footerNote?.trim() ||
                 `${profile.university}. Building clean, dependable web applications and exploring practical cybersecurity fundamentals.`}
             </p>

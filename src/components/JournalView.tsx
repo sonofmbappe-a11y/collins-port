@@ -32,21 +32,19 @@ export const JournalView: React.FC<JournalViewProps> = ({
 
   return (
     <div className="max-w-[1320px] mx-auto px-6 py-14 md:py-20">
-      <div className="border-b border-[#DFDBD2] pb-12 mb-10 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+      <div className="border-b border-[#DDD8CE] pb-12 mb-10 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
         <div className="space-y-3">
-          <p className="text-xs font-mono tracking-[0.06em] uppercase text-[#2C566E]">
-            Research
-          </p>
-          <h1 className="font-display text-4xl md:text-6xl font-bold tracking-[-0.03em] leading-[1.03] text-[#151614] max-w-2xl">
-            Notes on <span className="text-[#4B5842]">security</span> &amp; the web.
+          <p className="text-sm font-medium text-[#274D63]">Research</p>
+          <h1 className="font-display text-4xl md:text-6xl font-bold tracking-[-0.03em] leading-[1.03] text-[#141513] max-w-2xl">
+            Notes on <span className="text-[#43513B]">security</span> and the web.
           </h1>
-          <p className="text-base text-[#4A4C46] leading-relaxed max-w-[62ch]">
+          <p className="text-base text-[#4D4F48] leading-relaxed max-w-[62ch]">
             Concise technical guides and study reflections written while researching web application defense, packet analysis, and clean software architecture.
           </p>
         </div>
-        <div className="font-display text-5xl font-bold text-[#DFDBD2] tabular-nums leading-none">
-          {String(filtered.length).padStart(2, '0')}
-        </div>
+        <p className="text-sm font-mono text-[#6B6D65] tabular-nums whitespace-nowrap">
+          {filtered.length} {filtered.length === 1 ? 'note' : 'notes'}
+        </p>
       </div>
 
       {/* Category Filter */}
@@ -103,24 +101,17 @@ export const JournalView: React.FC<JournalViewProps> = ({
                       isActive ? 'bg-[#EFECE4]' : 'hover:bg-[#EFECE4]'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-4 text-xs font-mono text-[#5C5F57] tabular-nums">
-                      <span className="flex items-center gap-3">
-                        <span className={isActive ? 'text-[#2C566E] font-semibold' : ''}>
+                    <div className="flex items-center justify-between gap-4 text-xs font-mono text-[#6B6D65] tabular-nums">
+                      <span>
+                        <span className={isActive ? 'text-[#274D63] font-semibold' : ''}>
                           {String(idx + 1).padStart(2, '0')}
                         </span>
-                        <span
-                          className={`px-2 py-0.5 text-[11px] rounded-xs border ${
-                            article.category === 'Cyber Security'
-                              ? 'bg-[#E9F1F5] border-[#C4D6E0] text-[#2C566E]'
-                              : article.category === 'Web Development'
-                              ? 'bg-[#EAECE6] border-[#C8CEC0] text-[#3D4A36]'
-                              : 'bg-[#ECE9E1] border-[#D5D0C5] text-[#4A4C46]'
-                          }`}
-                        >
-                          {article.category}
-                        </span>
+                        <span className="mx-2" aria-hidden="true">·</span>
+                        <span>{article.category}</span>
                       </span>
-                      <span>{article.dateLabel} · {article.readTime}</span>
+                      <span>
+                        {article.dateLabel} <span aria-hidden="true">·</span> {article.readTime}
+                      </span>
                     </div>
                     <div className="flex items-start justify-between gap-4">
                       <div className="space-y-2">

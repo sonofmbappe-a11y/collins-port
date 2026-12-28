@@ -7,26 +7,27 @@
 }
 
 :root {
-  /* Restrained 60-30-10 Editorial Palette (WCAG AA/AAA verified) */
+  /* Refined 60-30-10 Editorial Monograph Palette (WCAG AA/AAA) */
   --paper-base: #F6F4EF;
   --paper-soft: #FAF9F6;
-  --ink-primary: #151614;
-  --ink-muted: #4A4C46;
-  --rule-stone: #DFDBD2;
+  --paper-band: #EDEAE2;
+  --ink-primary: #141513;
+  --ink-muted: #4D4F48;
+  --rule-stone: #DDD8CE;
 
-  /* 30% Structural Accent — Olive Green (Engineering & Craft) */
-  --olive-primary: #4B5842;
-  --olive-deep: #3D4A36;
+  /* 30% Structural Accent — Deep Botanical Olive */
+  --olive-primary: #43513B;
+  --olive-deep: #2B3326;
   --olive-tint: #EAECE6;
 
-  /* 10% Signal Accent — Mineral Light Blue (Security & Active Signals) */
-  --sky-tint: #E9F1F5;
-  --sky-border: #C4D6E0;
+  /* 10% Signal Accent — Mineral Slate Blue */
+  --sky-tint: #EBF1F4;
+  --sky-border: #C4D4DE;
   --sky-mid: #6E9AB2;
-  --sky-ink: #2C566E;
+  --sky-ink: #274D63;
 
-  /* Precision motion tokens (strong ease-out, crisp <= 240ms interactive response) */
-  --ease-out-expo: cubic-bezier(0.23, 1, 0.32, 1);
+  /* Precision motion tokens (compositor-only, crisp settling) */
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
   --dur-press: 120ms;
   --dur-ui: 180ms;
   --dur-enter: 240ms;
@@ -36,21 +37,27 @@
   html {
     scroll-behavior: smooth;
     background-color: #F6F4EF;
-    color: #151614;
+    color: #141513;
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
   body {
     background-color: #F6F4EF;
-    color: #151614;
+    color: #141513;
     overflow-x: hidden;
   }
 
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
     text-wrap: balance;
+  }
+
+  /* Remove browser diagonal resize grip lines on all textareas */
+  textarea {
+    resize: none;
   }
 
   button, a {
@@ -60,6 +67,33 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Smooth hairline underline reveal for editorial links */
+.editorial-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.editorial-link::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: -2px;
+  width: 100%;
+  height: 1px;
+  background-color: currentColor;
+  transform: scaleX(0);
+  transform-origin: right center;
+  transition: transform 220ms var(--ease-out-expo);
+}
+
+.editorial-link:hover::after,
+.editorial-link:focus-visible::after {
+  transform: scaleX(1);
+  transform-origin: left center;
 }
 
 /* Tactile press feedback (subtle scale-down, crisp spring-back) */

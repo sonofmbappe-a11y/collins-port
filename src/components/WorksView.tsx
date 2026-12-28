@@ -31,21 +31,19 @@ export const WorksView: React.FC<WorksViewProps> = ({ projects, onSelectProject 
   return (
     <div className="max-w-[1320px] mx-auto px-6 py-14 md:py-20">
       {/* Page Header */}
-      <div className="border-b border-[#DFDBD2] pb-12 mb-10 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+      <div className="border-b border-[#DDD8CE] pb-12 mb-10 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
         <div className="space-y-3">
-          <p className="text-xs font-mono tracking-[0.06em] uppercase text-[#2C566E]">
-            Projects
-          </p>
-          <h1 className="font-display text-4xl md:text-6xl font-bold tracking-[-0.03em] leading-[1.03] text-[#151614] max-w-2xl">
-            Selected <span className="text-[#4B5842]">Projects</span>
+          <p className="text-sm font-medium text-[#274D63]">Projects</p>
+          <h1 className="font-display text-4xl md:text-6xl font-bold tracking-[-0.03em] leading-[1.03] text-[#141513] max-w-2xl">
+            Selected <span className="text-[#43513B]">projects</span>
           </h1>
-          <p className="text-base text-[#4A4C46] leading-relaxed max-w-[62ch]">
+          <p className="text-base text-[#4D4F48] leading-relaxed max-w-[62ch]">
             Lab tooling, authentication sandboxes, and full-stack web applications built to practice clean software engineering and defensive thinking.
           </p>
         </div>
-        <div className="font-display text-5xl font-bold text-[#DFDBD2] tabular-nums leading-none">
-          {String(filtered.length).padStart(2, '0')}
-        </div>
+        <p className="text-sm font-mono text-[#6B6D65] tabular-nums whitespace-nowrap">
+          {filtered.length} {filtered.length === 1 ? 'project' : 'projects'}
+        </p>
       </div>
 
       {/* Filter & Search Toolbar */}
@@ -146,20 +144,12 @@ export const WorksView: React.FC<WorksViewProps> = ({ projects, onSelectProject 
                       }`}
                     >
                       <div className="space-y-3.5">
-                        <div className="flex items-center justify-between border-b border-[#DFDBD2] pb-3">
-                          <span className="font-display text-4xl font-bold tracking-[-0.04em] text-[#4B5842] tabular-nums leading-none">
+                        <div className="flex items-baseline justify-between border-b border-[#DDD8CE] pb-3">
+                          <span className="font-display text-4xl font-bold tracking-[-0.04em] text-[#43513B] tabular-nums leading-none">
                             {indexLabel}
                           </span>
-                          <span
-                            className={`px-2.5 py-1 text-[11px] font-mono tabular-nums rounded-xs border ${
-                              project.category === 'Cyber Security'
-                                ? 'bg-[#E9F1F5] border-[#C4D6E0] text-[#2C566E]'
-                                : project.category === 'Web Development'
-                                ? 'bg-[#EAECE6] border-[#C8CEC0] text-[#3D4A36]'
-                                : 'bg-[#ECE9E1] border-[#D5D0C5] text-[#4A4C46]'
-                            }`}
-                          >
-                            {project.category} · {project.year}
+                          <span className="text-xs font-medium text-[#4D4F48] tabular-nums">
+                            {project.category} <span aria-hidden="true">·</span> {project.year}
                           </span>
                         </div>
                         <h2 className="font-display text-2xl md:text-4xl font-bold tracking-[-0.025em] leading-[1.08] text-[#151614] group-hover:text-[#4B5842] transition-colors">

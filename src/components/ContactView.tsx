@@ -7,7 +7,6 @@ import {
   sanitizePhoneHref,
   sanitizeWhatsAppHref,
 } from '../utils/safeUrl';
-import { DirectChannelDiagram } from './DirectChannelDiagram';
 import {
   addDoc,
   collection,
@@ -112,14 +111,12 @@ export const ContactView: React.FC<ContactViewProps> = ({ profile, onSuccessToas
 
   return (
     <div className="max-w-[1320px] mx-auto px-6 py-14 md:py-20">
-      <div className="border-b border-[#DFDBD2] pb-12 mb-16 space-y-3">
-        <p className="text-xs font-mono tracking-[0.06em] uppercase text-[#2C566E]">
-          Contact
-        </p>
-        <h1 className="font-display text-4xl md:text-6xl font-bold tracking-[-0.03em] leading-[1.04] text-[#151614] max-w-2xl">
-          Start a <span className="text-[#4B5842]">conversation.</span>
+      <div className="border-b border-[#DDD8CE] pb-12 mb-16 space-y-3">
+        <p className="text-sm font-medium text-[#274D63]">Contact</p>
+        <h1 className="font-display text-4xl md:text-6xl font-bold tracking-[-0.03em] leading-[1.03] text-[#141513] max-w-2xl">
+          Start a <span className="text-[#43513B]">conversation.</span>
         </h1>
-        <p className="text-base text-[#4A4C46] leading-relaxed max-w-[60ch]">
+        <p className="text-base text-[#4D4F48] leading-relaxed max-w-[60ch]">
           Reach out about internships, web development builds, security research, or collaborations. No account or sign-in required.
         </p>
       </div>
@@ -212,14 +209,14 @@ export const ContactView: React.FC<ContactViewProps> = ({ profile, onSuccessToas
             <p className="text-sm text-[#2C2D29] leading-relaxed">{profile.availability}</p>
           </div>
 
-          <div className="space-y-2 pt-6 border-t border-[#DFDBD2]">
-            <h2 className="text-xs font-semibold text-[#4B5842]">Location</h2>
+          <div className="space-y-2 pt-6 border-t border-[#DDD8CE]">
+            <h2 className="text-xs font-semibold text-[#43513B]">Location</h2>
             <p className="text-sm text-[#2C2D29]">{profile.location}</p>
           </div>
 
-          <div className="pt-4">
-            <DirectChannelDiagram />
-          </div>
+          <p className="pt-6 border-t border-[#DDD8CE] text-xs leading-relaxed text-[#6B6D65]">
+            Messages submitted here are validated and saved directly to a private inbox readable only by {profile.fullName}.
+          </p>
         </div>
 
         <div className="lg:col-span-8">
@@ -336,7 +333,7 @@ export const ContactView: React.FC<ContactViewProps> = ({ profile, onSuccessToas
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   placeholder="Share details about your project, role, or question..."
-                  className="w-full px-3.5 py-2.5 bg-[#F6F4EF] border border-[#DFDBD2] text-sm text-[#151614] placeholder:text-[#787A73] rounded-sm focus:outline-none focus:border-[#4B5842] resize-y"
+                  className="w-full px-3.5 py-2.5 bg-[#FAF9F6] border border-[#DDD8CE] text-sm text-[#141513] placeholder:text-[#787A73] rounded-[3px] focus:outline-none focus:border-[#43513B] resize-none transition-colors"
                 />
                 <p className="text-xs font-mono text-[#787A73] tabular-nums text-right">
                   {message.length} / 3000
