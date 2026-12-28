@@ -171,10 +171,11 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
       setProjects(projSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Project, 'id'>) })));
       setArticles(artSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Article, 'id'>) })));
     } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
       try {
         handleFirestoreError(error, OperationType.LIST, 'admin-dashboard');
       } catch {
-        setActionError('Unable to load records from Firestore. Verify security rules and your account.');
+        setActionError(`Unable to load records from Firestore (${detail}).`);
       }
     } finally {
       setLoading(false);

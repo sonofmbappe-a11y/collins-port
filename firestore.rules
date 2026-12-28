@@ -155,7 +155,7 @@ service cloud.firestore {
     // Public portfolio projects (admin writes only)
     match /projects/{projectId} {
       allow get: if isValidId(projectId);
-      allow list: if resource.data.title is string;
+      allow list: if isAdmin() || ('limit' in request.query && request.query.limit <= 50);
       allow create: if isAdmin()
         && isValidId(projectId)
         && isValidProject(incoming())
@@ -177,7 +177,7 @@ service cloud.firestore {
     // Public research notes & articles (admin writes only)
     match /articles/{articleId} {
       allow get: if isValidId(articleId) && (resource.data.published == true || isAdmin());
-      allow list: if resource.data.published == true || isAdmin();
+      allow list: if isAdmin() || (resource.data.published == true && 'limit' in request.query && request.query.limit <= 50);
       allow create: if isAdmin()
         && isValidId(articleId)
         && isValidArticle(incoming())
@@ -198,7 +198,7 @@ service cloud.firestore {
     // Private contact inquiries (public create, strictly admin-only read/update/delete)
     match /inquiries/{inquiryId} {
       allow get: if isAdmin() && isValidId(inquiryId);
-      allow list: if isAdmin() && resource.data.status in ['unread', 'read', 'replied', 'archived'];
+      allow list: if isAdmin();
       allow create: if isValidId(inquiryId)
         && isValidInquiry(incoming())
         && incoming().status == 'unread'
@@ -233,7 +233,7 @@ service cloud.firestore {
     // Admin allowlist (only verified bootstrapped admin may manage)
     match /admins/{adminUid} {
       allow get: if isSignedIn() && (request.auth.uid == adminUid || isVerifiedAdminEmail());
-      allow list: if isVerifiedAdminEmail() && resource.data.email is string;
+      allow list: if isVerifiedAdminEmail();
       allow create: if isVerifiedAdminEmail()
         && isValidId(adminUid)
         && incoming().keys().hasAll(['email', 'createdAt'])
